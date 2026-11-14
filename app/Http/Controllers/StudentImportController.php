@@ -10,6 +10,7 @@ use App\Support\CurrentSchool;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StudentImportController extends Controller
 {
@@ -25,6 +26,17 @@ class StudentImportController extends Controller
             'admissionDate' => today()->format('Y-m-d'), 'canPlace' => $request->user()->can('student.update'),
             'validateUrl' => route('students.import.validate'), 'importUrl' => route('students.import.store'),
         ]]);
+    }
+
+    public function sample(Request $request, StudentImportService $service): BinaryFileResponse
+    {
+        $service->authorize($request->user());
+
+        return response()->download(
+            resource_path('templates/student_import_sample_file.xlsx'),
+            'student_import_sample_file.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store'],
+        );
     }
 
     public function validate(StudentImportRequest $request, StudentImportService $service): JsonResponse

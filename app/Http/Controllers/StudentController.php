@@ -169,7 +169,7 @@ class StudentController extends Controller
     {
         $service->setStatus($request->user(), $student, StudentStatus::Inactive);
 
-        return redirect()->route('students.show', $student)->with('status', 'Student deactivated.');
+        return redirect()->route('students.index')->with('status', $student->fullName().' ('.$student->admission_number.') deactivated. Student records, enrollment history, marks and audit logs are retained.');
     }
 
     public function photo(Student $student): StreamedResponse

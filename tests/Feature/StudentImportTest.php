@@ -55,8 +55,24 @@ class StudentImportTest extends TestCase
         $this->get('/students/import')->assertForbidden();
         $this->postJson('/students/import/validate', $this->payload($c))->assertForbidden();
         $this->commit(fake()->uuid())->assertForbidden();
-        $this->actingAs($c['admin'])->get('/students/import')->assertOk()->assertSee('Paste student data')->assertSee('Pasted date format');
+        $this->actingAs($c['admin'])->get('/students/import')->assertOk()->assertSee('Paste here')->assertSee('Pasted date format');
         $this->get('/students')->assertOk()->assertSee('Import students');
+    }
+
+    public function test_sample_download_requires_import_access_and_serves_excel_workbook(): void
+    {
+        $c = $this->workspace();
+        $this->get('/students/import/sample')->assertRedirect('/login');
+        $reader = $this->user($c, ['student.view', 'student.create']);
+        $this->actingAs($reader)->get('/students/import/sample')->assertForbidden();
+        $this->actingAs($c['admin'])->get('/students/import')->assertOk()->assertSee('Download sample file (Excel)')->assertSee(route('students.import.sample'));
+        $response = $this->get('/students/import/sample')->assertOk()
+            ->assertDownload('student_import_sample_file.xlsx')
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertSame(
+            resource_path('templates/student_import_sample_file.xlsx'),
+            $response->baseResponse->getFile()->getPathname(),
+        );
     }
 
     public function test_review_is_read_only_and_returns_field_states_and_a_private_review_token(): void

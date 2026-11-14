@@ -11,6 +11,11 @@ use Illuminate\Validation\Rule;
 
 class SaveSubjectRequest extends FormRequest
 {
+    public function messages(): array
+    {
+        return ['code.unique' => 'This subject code already exists.'];
+    }
+
     public function authorize(): bool
     {
         $subject = $this->route('subject');
@@ -25,6 +30,6 @@ class SaveSubjectRequest extends FormRequest
             $unique->ignore($subject->id);
         }
 
-        return ['name' => ['required', 'string', 'max:100'], 'code' => ['required', 'string', 'max:50', 'alpha_dash', $unique], 'type' => ['required', Rule::enum(SubjectType::class)], 'school_id' => ['prohibited'], 'id' => ['prohibited'], 'status' => ['prohibited']] + SubjectWorkspace::rules();
+        return ['name' => ['required', 'string', 'max:100'], 'code' => $subject ? ['required', 'string', 'max:50', 'alpha_dash', $unique] : ['exclude'], 'type' => ['required', Rule::enum(SubjectType::class)], 'school_id' => ['prohibited'], 'id' => ['prohibited'], 'status' => ['prohibited']] + SubjectWorkspace::rules();
     }
 }

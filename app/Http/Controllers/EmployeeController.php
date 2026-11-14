@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EmployeeStatus;
+use App\Enums\EmployeeType;
 use App\Http\Requests\EmployeeIndexRequest;
 use App\Http\Requests\SaveEmployeeRequest;
 use App\Models\Employee;
 use App\Services\EmployeeService;
+use App\Support\CurrentSchool;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -19,11 +23,32 @@ class EmployeeController extends Controller
     public function index(EmployeeIndexRequest $request): View
     {
         $filters = $request->validated();
+        $totals = [
+            'employees' => Employee::count(),
+            'active' => Employee::where('status', EmployeeStatus::Active)->count(),
+            'inactive' => Employee::where('status', EmployeeStatus::Inactive)->count(),
+            'teachers' => Employee::where('employee_type', EmployeeType::Teacher)->count(),
+        ];
+
+        return view('employees.index', [
+            'employees' => $this->directoryQuery($filters)->paginateTable(20, ['*'], 'page', [])->withQueryString(),
+            'filters' => $filters,
+            'totals' => $totals,
+        ]);
+    }
+
+    private function directoryQuery(array $filters): Builder
+    {
         $query = Employee::query();
-        if (($q = $filters['q'] ?? null) !== null && $q !== '') {
+        $q = data_get($filters, 'tables.page.search', $filters['q'] ?? '');
+        if (is_string($q) && $q !== '') {
             $pattern = '%'.$q.'%';
             $query->where(function ($search) use ($pattern) {
-                $search->where('employee_number', 'like', $pattern)->orWhereRaw("CONCAT_WS(' ', first_name, middle_name, last_name) LIKE ?", [$pattern])->orWhere('email', 'like', $pattern)->orWhere('department', 'like', $pattern);
+                $search->where('employee_number', 'like', $pattern)
+                    ->orWhereRaw("CONCAT_WS(' ', first_name, middle_name, last_name) LIKE ?", [$pattern])
+                    ->orWhere('email', 'like', $pattern)->orWhere('department', 'like', $pattern)
+                    ->orWhere('employee_type', 'like', $pattern)->orWhere('designation', 'like', $pattern)
+                    ->orWhere('phone', 'like', $pattern)->orWhere('status', 'like', $pattern);
             });
         }
         if ($status = $filters['status'] ?? null) {
@@ -33,7 +58,29 @@ class EmployeeController extends Controller
             $query->where('employee_type', $type);
         }
 
-        return view('employees.index', ['employees' => $query->orderBy('first_name')->orderBy('last_name')->orderBy('id')->paginateTable(20)->withQueryString(), 'filters' => $filters]);
+        return $query->orderBy('first_name')->orderBy('last_name')->orderBy('id');
+    }
+
+    public function export(EmployeeIndexRequest $request): StreamedResponse
+    {
+        $query = $this->directoryQuery($request->validated());
+        $school = app(CurrentSchool::class)->get();
+
+        return response()->streamDownload(function () use ($query, $school) {
+            app(CurrentSchool::class)->set($school);
+            $stream = fopen('php://output', 'w');
+            try {
+                fwrite($stream, "\xEF\xBB\xBF");
+                fputcsv($stream, ['Employee number', 'Employee', 'Type', 'Department', 'Phone', 'Status'], ',', '"', '');
+                foreach ($query->lazy(200) as $employee) {
+                    $values = [$employee->employee_number, $employee->fullName(), $employee->employee_type->label(), $employee->department ?? '', $employee->phone ?? '', $employee->status->value];
+                    fputcsv($stream, array_map(fn ($value) => is_string($value) && preg_match('/^\s*[=+\-@]|^[\t\r\n]/', $value) ? "'".$value : $value, $values), ',', '"', '');
+                }
+            } finally {
+                fclose($stream);
+                app(CurrentSchool::class)->clear();
+            }
+        }, 'employees.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
 
     public function create(): View
@@ -55,6 +102,14 @@ class EmployeeController extends Controller
         Gate::authorize('view', $employee);
 
         return view('employees.show', compact('employee'));
+    }
+
+    public function preview(Employee $employee): Response
+    {
+        Gate::authorize('view', $employee);
+
+        return response()->view('employees.partials.preview', compact('employee'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function edit(Employee $employee): View
@@ -82,7 +137,7 @@ class EmployeeController extends Controller
     {
         $service->setStatus($request->user(), $employee, EmployeeStatus::Inactive);
 
-        return redirect()->route('employees.show', $employee)->with('status', 'Employee deactivated.');
+        return redirect()->route('employees.index')->with('status', $employee->fullName().' ('.$employee->employee_number.') deactivated. Any active linked teacher profile was also deactivated. Records and audit logs are retained.');
     }
 
     public function photo(Employee $employee): StreamedResponse

@@ -40,6 +40,8 @@
 </div>
 <section class="student-profile-enrollments" aria-labelledby="student-enrollment-heading"><div class="student-profile-section-heading"><div><h2 id="student-enrollment-heading">Enrollment history</h2><p>Academic years, classes and sections for this student.</p></div>@can('create', \App\Models\StudentEnrollment::class)<x-action-link :href="route('students.edit', $student).'#enrollment-heading'" label="Enroll student" icon="plus" :primary="true" />@endcan</div><x-enrollment-table :enrollments="$enrollments" /></section>
 @can('update', $student)
-<details class="student-profile-status"><summary>{{ $student->status === \App\Enums\StudentStatus::Active ? 'Deactivate student' : 'Activate student' }}</summary><p>{{ $student->status === \App\Enums\StudentStatus::Active ? 'Mark this student inactive. Admission records and history will be retained.' : 'Mark this student active again.' }}</p><form method="POST" action="{{ route($student->status === \App\Enums\StudentStatus::Active ? 'students.deactivate' : 'students.activate', $student) }}">@csrf<button>{{ $student->status === \App\Enums\StudentStatus::Active ? 'Confirm deactivation' : 'Confirm activation' }}</button></form></details>
+@if($student->status === \App\Enums\StudentStatus::Inactive)
+<details class="student-profile-status"><summary>Activate student</summary><p>Mark this student active again. Existing records and history are retained.</p><form method="POST" action="{{ route('students.activate', $student) }}">@csrf<button>Confirm activation</button></form></details>
+@endif
 @endcan
 </x-app-layout>

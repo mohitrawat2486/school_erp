@@ -1,5 +1,8 @@
 <x-app-layout :title="$record->exists?'Edit Exam Subject':'Configure Exam Subject'"><a href="{{ route('exams.show',$exam) }}" class="text-sm font-semibold text-[#8b2f24]">← {{ $exam->name }}</a><h1 class="mt-4 mb-6 font-bold">{{ $record->exists?'Edit Exam Subject':'Configure Exam Subject' }}</h1><x-admin-feedback />
 <section class="mb-6 rounded-xl border border-slate-200 bg-white p-5"><dl class="grid gap-5 sm:grid-cols-2"><div><dt class="text-sm text-slate-500">Subject</dt><dd class="mt-2 font-semibold">{{ $allocation->subject->name }} · {{ $allocation->subject->code }}</dd></div><div><dt class="text-sm text-slate-500">Exam / Academic year / Class</dt><dd class="mt-2 font-semibold">{{ $exam->name }} · {{ $exam->academicYear->name }} · {{ $exam->schoolClass->name }}</dd></div></dl><p class="mt-4 text-sm text-slate-500">Curriculum defaults are copied into this exam. Later curriculum changes do not overwrite the saved exam marks. Subject and exam context are fixed after creation.</p></section>
+@can('update', $allocation->subject)
+<p class="mb-6 text-sm"><a href="{{ route('subjects.edit', $allocation->subject) }}" target="_blank" rel="noopener" class="font-semibold text-[#8b2f24]">Edit subject name, code or type (opens in a new tab)</a>. Subject details apply across the school.</p>
+@endcan
 <form method="POST" action="{{ $record->exists?route('exam-subjects.update',$record):route('exam-subjects.store',$exam) }}" class="space-y-6">@csrf
 @if($record->exists)
 @method('PUT')

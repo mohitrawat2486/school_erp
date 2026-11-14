@@ -99,8 +99,13 @@ class EmployeeTest extends TestCase
     {
         $admin = $this->admin();
         $employee = $this->employee($admin);
-        $this->actingAs($admin)->post('/employees/'.$employee->id.'/deactivate')->assertRedirect();
+        $this->actingAs($admin)->get('/employees')->assertOk()
+            ->assertSee('data-deactivate-open="deactivate-employee-'.$employee->id.'"', false)
+            ->assertSee('Employee number: '.$employee->employee_number)
+            ->assertSee('Confirm deactivation');
+        $this->post('/employees/'.$employee->id.'/deactivate')->assertRedirect(route('employees.index'));
         $this->assertDatabaseHas('employees', ['id' => $employee->id, 'status' => 'INACTIVE']);
+        $this->get('/employees')->assertOk()->assertDontSee('data-deactivate-open="deactivate-employee-'.$employee->id.'"', false);
         $this->get('/employees/'.$employee->id)->assertOk()->assertSee('INACTIVE');
         $this->post('/employees/'.$employee->id.'/activate')->assertRedirect();
         $this->assertDatabaseHas('employees', ['id' => $employee->id, 'status' => 'ACTIVE']);

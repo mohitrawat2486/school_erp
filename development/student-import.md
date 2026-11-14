@@ -22,11 +22,15 @@ The centrally maintained labels and aliases are in `config/student-import.php`. 
 
 ## Paste, mapping and corrections
 
+Choose **Download sample file (Excel)** below the **Need a template?** guidance box to download `/students/import/sample`. The permission-protected download serves `resources/templates/student_import_sample_file.xlsx`. Open it in Excel or Google Sheets, replace the example rows with your student data, then copy the cells including headers into the paste area. The download requires the same import access as the page.
+
 The parser accepts copied tab-separated spreadsheet text, CR/LF line endings and quoted multiline cells with doubled quote escapes. It preserves empty cells, trailing empty columns and internal spaces, trims surrounding whitespace and removes trailing completely blank rows. Inconsistent row widths are retained and blocked; the user can correct cells or explicitly fill missing cells with blanks.
 
 Known headers can auto-map conservatively. Examples include First name, Admission no/Admission #, Aadhaar, DOB, Class, Section and Roll number. Header detection requires at least two recognized fields. Generic Phone and Email are deliberately not auto-mapped because there are several guardian contact types and no Student contact fields. Duplicate header matches remain unmapped. The UI prevents duplicate target mappings and mixing full-name with separate name mappings; the server enforces the same restrictions.
 
-Paste immediately creates a preview. Continue collapses the paste panel, which remains available for inspection/editing. Mapping dropdowns sit above the editable grid. Date format, default admission date and default academic year remain visible. Cell edits invalidate the review immediately and trigger debounced server revalidation once validation has begun. Changing the raw paste requires parsing the changed text again. Network/API errors keep raw data, mappings and edits in memory.
+The Paste pane places a large dashed paste area using the app’s maroon accent beside a scrollable list of supported Student columns, generated from the same import field configuration. Required mappings are highlighted, the template guidance uses the theme’s warm neutral colors, and the panels stack on smaller screens. The sample download appears below the template guidance box. Import settings and the mapping, validation and review steps retain their existing layout and behavior.
+
+Paste immediately creates a preview. Continue collapses the paste panel, which remains available for inspection/editing. Mapping dropdowns sit above the editable grid. Pasted date format, default admission date and academic year for class placement appear above the import progress steps. Cell edits invalidate the review immediately and trigger debounced server revalidation once validation has begun. Changing the raw paste requires parsing the changed text again. Network/API errors keep raw data, mappings and edits in memory.
 
 ## Validation and status colors
 
@@ -37,6 +41,8 @@ The server uses shared Student rules, batched admission-number checks, current-s
 Safe gender normalization includes M/male/Male → MALE and F/female/Female → FEMALE. Class names/codes are matched conservatively; Class/Grade prefixes can resolve only when unambiguous. Missing or ambiguous master data blocks the row. Case/accent-folded admission keys conservatively catch in-sheet duplicates, including those that could collide with the database's case-insensitive unique index; existing database numbers are checked in batches of 500.
 
 The user explicitly chooses DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. Day/month input also accepts hyphens; ISO dates are accepted directly. Date conversions and gender interpretations receive warnings. Numeric Excel date serials and guessed mixed regional formats are not accepted. Empty mapped optional values receive warnings. Unmapped optional fields do not create warnings.
+
+Completed imports automatically open a summary dialog with cumulative total, imported and skipped counts, plus **Done** and **View students** actions. It supports keyboard focus, Escape and backdrop dismissal, and can be reopened using **View summary**. Errors and interrupted imports retain the inline result/retry flow; they do not show a completion popup.
 
 Summary filters show all, valid, warning or invalid rows. Review is unavailable until the latest server validation succeeds. Warning rows are excluded unless the user selects **Include rows with non-blocking warnings**. Invalid rows are always skipped. Confirmation states exactly how many students are selected and requires a review checkbox.
 
@@ -84,7 +90,9 @@ Run `php artisan test --compact --filter=StudentImportTest` and `node --test tes
 
 Chromium checks use real page/API snapshots captured inside a rolled-back isolated testing transaction. They cover 320, 390, 768, 1440 and 1920 pixel widths; paste preview, mappings, colors/messages, normalized values, filters, inline revalidation, warning selection, confirmation, completion, API failure/retry, 1,200-row pagination, inconsistent widths, safe user text and paste events. No browser requests create live-school records.
 
-Previews: [desktop](previews/student-import-1440.png), [phone](previews/student-import-390.png).
+Previews: [desktop](previews/student-import-1440.png), [phone](previews/student-import-390.png). Completion summary: [desktop](previews/student-import-success-1440.png), [phone](previews/student-import-success-390.png).
+
+Paste-layout previews: [desktop](previews/student-import-paste-1440.png), [phone](previews/student-import-paste-390.png). Browser checks cover 320–1920 pixel widths, responsive panel stacking, the complete supported-field list, required markers, keyboard scrolling, paste/clear/continue controls and the existing end-to-end import flow. The Paste layout preserves the existing settings, mappings and validation workflow.
 
 ## Limits and next improvements
 

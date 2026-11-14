@@ -122,6 +122,6 @@ class SubjectController extends Controller
         SubjectWorkspace::context($request);
         $service->setStatus($request->user(), $subject, SubjectStatus::Inactive);
 
-        return redirect()->route('subjects.show', ['subject' => $subject->id, ...SubjectWorkspace::context($request)])->with('status', 'Subject deactivated.');
+        return redirect()->route('subjects.index', SubjectWorkspace::context($request)['catalog'] ?? [])->with('status', $subject->name.' ('.$subject->code.') deactivated across the school. Records, marks settings and audit logs are retained.');
     }
 }

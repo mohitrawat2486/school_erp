@@ -4,7 +4,11 @@
 @if($subject->exists)
 @method('PUT')
 @endif
-<x-employee-field name="code" label="Subject code" :value="$subject->code" maxlength="50" required /><p class="text-sm text-slate-500">Use a unique school code with letters, numbers, dashes or underscores.</p>
+@if($subject->exists)
+<x-employee-field name="code" label="Subject code" :value="$subject->code" maxlength="50" required />
+@else
+<p class="text-sm text-slate-500">A unique subject code will be generated automatically when you create the subject.</p>
+@endif
 <x-employee-field name="name" label="Subject name" :value="$subject->name" maxlength="100" required />
 <div><label for="type" class="mb-2 block text-sm font-semibold">Type</label><select id="type" name="type" required class="w-full rounded-lg border border-slate-300 bg-white p-3">@foreach(\App\Enums\SubjectType::cases() as $type)<option value="{{ $type->value }}" @selected(old('type',$subject->type->value)===$type->value)>{{ ucfirst(strtolower($type->value)) }}</option>@endforeach</select></div>
 <button class="rounded-lg bg-[#8b2f24] px-6 py-3 font-semibold text-white">{{ $subject->exists ? 'Save subject' : 'Create subject' }}</button>

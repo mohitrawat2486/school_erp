@@ -77,6 +77,16 @@ class TeacherAssignmentService
         if ($query->exists()) {
             throw ValidationException::withMessages(['conflict' => 'An active class teacher already covers this class/section. Deactivate that assignment before replacing it.']);
         }
+        $teacherAssignments = TeacherAssignment::where('academic_year_id', $identity['academic_year_id'])
+            ->where('teacher_id', $identity['teacher_id'])
+            ->where('assignment_type', AssignmentType::ClassTeacher->value)
+            ->where('status', TeacherAssignmentStatus::Active->value);
+        if ($except) {
+            $teacherAssignments->whereKeyNot($except);
+        }
+        if ($teacherAssignments->exists()) {
+            throw ValidationException::withMessages(['teacher_id' => 'This teacher is already assigned as a class teacher for this academic year. Deactivate the existing assignment before assigning another class or section.']);
+        }
     }
 
     public function create(User $actor, array $data): TeacherAssignment

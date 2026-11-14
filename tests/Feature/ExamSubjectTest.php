@@ -85,7 +85,11 @@ class ExamSubjectTest extends TestCase
         $this->assertDatabaseHas('exam_subjects', ['id' => $id, 'theory_max_marks' => '60.00', 'passing_marks' => '40.00']);
         foreach (['EXAM_SUBJECT_CREATED', 'EXAM_SUBJECT_UPDATED'] as $action) {
             $this->assertDatabaseHas('audit_logs', ['action' => $action, 'entity_id' => $id]);
-        }$this->get('/examinations/exams/'.$c['exam']->id)->assertOk()->assertSee($name);
+        }$this->get('/examinations/exams/'.$c['exam']->id)->assertOk()->assertSee($name)
+            ->assertSee(route('exam-subjects.edit', $id), false)
+            ->assertSee(route('exam-subjects.deactivate', $id), false)
+            ->assertSee('Confirm deactivation')
+            ->assertSee('The school subject catalog is unchanged.');
         $this->delete('/examinations/exam-subjects/'.$id)->assertStatus(405);
     }
 
@@ -230,6 +234,10 @@ class ExamSubjectTest extends TestCase
         $this->actingAs($u);
         foreach (['OPEN', 'MARKS_ENTRY', 'VERIFICATION', 'APPROVED', 'PUBLISHED', 'CLOSED'] as $status) {
             DB::table('exams')->where('id', $c['exam']->id)->update(['status' => $status]);
+            $this->get('/examinations/exams/'.$c['exam']->id)->assertOk()
+                ->assertSee(route('subjects.edit', $record->subject_id), false)
+                ->assertSee('Edit subject')
+                ->assertDontSee(route('exam-subjects.edit', $record), false);
             $this->get('/examinations/exam-subjects/'.$record->id)->assertOk()->assertDontSee('Edit marks configuration');
             $this->get($this->url($c).'/create')->assertForbidden();
             $this->put('/examinations/exam-subjects/'.$record->id, ['theory_max_marks' => 100, 'passing_marks' => 33])->assertForbidden();

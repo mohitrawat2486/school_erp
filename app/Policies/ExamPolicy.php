@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\ExamStatus;
+use App\Models\AssessmentPlanExam;
 use App\Models\Exam;
 use App\Models\User;
 use App\Support\ExamSetup;
@@ -26,7 +27,8 @@ class ExamPolicy
 
     public function update(User $user, Exam $exam): bool
     {
-        return $this->manage($user, $exam) && $exam->status === ExamStatus::Draft;
+        return $this->manage($user, $exam) && $exam->status === ExamStatus::Draft
+            && ! AssessmentPlanExam::where('exam_id', $exam->id)->exists();
     }
 
     public function manage(User $user, Exam $exam): bool

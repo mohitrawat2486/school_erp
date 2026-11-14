@@ -99,9 +99,16 @@ class StudentTest extends TestCase
     {
         $admin = $this->admin();
         $student = $this->student($admin);
-        $this->actingAs($admin)->post('/students/'.$student->id.'/deactivate')->assertRedirect();
+        $this->actingAs($admin)->get('/students')->assertOk()
+            ->assertSee(route('students.deactivate', $student), false)
+            ->assertSee('Confirm deactivation')
+            ->assertSee('Admission number: '.$student->admission_number);
+        $this->get('/students/'.$student->id.'/edit')->assertOk()->assertDontSee('Confirm deactivation');
+        $this->get('/students/'.$student->id)->assertOk()->assertDontSee('Confirm deactivation');
+        $this->post('/students/'.$student->id.'/deactivate')->assertRedirect(route('students.index'));
         $this->assertDatabaseHas('students', ['id' => $student->id, 'status' => 'INACTIVE']);
-        $this->get('/students/'.$student->id)->assertOk()->assertSee('INACTIVE');
+        $this->get('/students')->assertOk()->assertDontSee(route('students.deactivate', $student), false);
+        $this->get('/students/'.$student->id)->assertOk()->assertSee('INACTIVE')->assertSee('Confirm activation');
         $this->post('/students/'.$student->id.'/activate')->assertRedirect();
         $this->assertDatabaseHas('students', ['id' => $student->id, 'status' => 'ACTIVE']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'STUDENT_DEACTIVATED', 'entity_id' => $student->id]);

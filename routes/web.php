@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\AssessmentPlanController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\ClassResultController;
@@ -123,6 +124,11 @@ Route::middleware('auth')->group(function () {
             Route::post('/{exam_subject}', [MarksEntryController::class, 'store'])->name('marks.store');
         });
         Route::prefix('examinations')->middleware('can:exam.view')->group(function () {
+            Route::get('assessment-plans/setup-options', [AssessmentPlanController::class, 'options'])->name('assessment-plans.options');
+            Route::get('assessment-plans/{assessment_plan}/setup', [\App\Http\Controllers\AssessmentPlanSetupController::class, 'create'])->name('assessment-plans.setup');
+            Route::post('assessment-plans/{assessment_plan}/setup/preview', [\App\Http\Controllers\AssessmentPlanSetupController::class, 'preview'])->name('assessment-plans.setup-preview');
+            Route::post('assessment-plans/{assessment_plan}/setup', [\App\Http\Controllers\AssessmentPlanSetupController::class, 'store'])->name('assessment-plans.generate');
+            Route::resource('assessment-plans', AssessmentPlanController::class)->parameters(['assessment-plans' => 'assessment_plan'])->except('destroy');
             Route::get('exam-subjects', [ExamSubjectController::class, 'index'])->name('exam-subjects.index');
             Route::get('exams/{exam}/subjects/create', [ExamSubjectController::class, 'create'])->name('exam-subjects.create');
             Route::post('exams/{exam}/subjects', [ExamSubjectController::class, 'store'])->name('exam-subjects.store');
@@ -166,6 +172,7 @@ Route::middleware('auth')->group(function () {
                 Route::post('students/progression', [StudentProgressionController::class, 'store'])->name('students.progression.store');
             });
             Route::get('students/import', [StudentImportController::class, 'index'])->name('students.import.index');
+            Route::get('students/import/sample', [StudentImportController::class, 'sample'])->name('students.import.sample');
             Route::post('students/import/validate', [StudentImportController::class, 'validate'])->middleware('throttle:60,1')->name('students.import.validate');
             Route::post('students/import', [StudentImportController::class, 'store'])->middleware('throttle:60,1')->name('students.import.store');
             Route::get('students/export', [StudentController::class, 'export'])->name('students.export');
@@ -178,13 +185,16 @@ Route::middleware('auth')->group(function () {
             Route::resource('students', StudentController::class)->except('destroy');
         });
         Route::middleware('can:employee.view')->group(function () {
+            Route::get('employees/export', [EmployeeController::class, 'export'])->name('employees.export');
             Route::post('employees/{employee}/activate', [EmployeeController::class, 'activate'])->name('employees.activate');
             Route::post('employees/{employee}/deactivate', [EmployeeController::class, 'deactivate'])->name('employees.deactivate');
             Route::get('employees/{employee}/photo', [EmployeeController::class, 'photo'])->name('employees.photo');
+            Route::get('employees/{employee}/preview', [EmployeeController::class, 'preview'])->name('employees.preview');
             Route::resource('employees', EmployeeController::class)->except('destroy');
         });
         Route::middleware('can:teacher.view')->group(function () {
             Route::get('teachers/{teacher_profile}/photo', [TeacherProfileController::class, 'photo'])->name('teachers.photo');
+            Route::get('teachers/{teacher_profile}/preview', [TeacherProfileController::class, 'preview'])->name('teachers.preview');
             Route::post('teachers/{teacher_profile}/activate', [TeacherProfileController::class, 'activate'])->name('teachers.activate');
             Route::post('teachers/{teacher_profile}/deactivate', [TeacherProfileController::class, 'deactivate'])->name('teachers.deactivate');
             Route::resource('teachers', TeacherProfileController::class)->parameters(['teachers' => 'teacher_profile'])->except('destroy');

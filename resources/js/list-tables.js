@@ -148,7 +148,9 @@ document.querySelectorAll('[data-list-table]').forEach((panel) => {
             if (externalSearch && legacySearch) api.search(legacySearch.value);
             api.ajax.reload();
         };
-        filterForm.addEventListener('change', () => {
+        filterForm.addEventListener('change', (event) => {
+            // External search already reloads on input; another draw on blur can remove a clicked row.
+            if (externalSearch && event.target === legacySearch) return;
             if (filterForm.checkValidity()) reload();
         });
         filterForm.addEventListener('submit', (event) => {

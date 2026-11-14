@@ -37,7 +37,10 @@
             @forelse($students as $student)
                 @php($placement = $student->enrollments->first())
                 <tr><td class="classes-row-number">{{ $students->firstItem() + $loop->index }}</td><td><span class="classes-reference">{{ $student->admission_number }}</span></td><td class="classes-row-name">{{ $student->fullName() }}</td><td>@if($placement){{ $placement->schoolClass->name }}@else<span class="classes-muted">{{ $year ? 'Not enrolled' : 'No year selected' }}</span>@endif</td><td><span class="classes-section-name">{{ $placement?->section?->name ?? '—' }}</span></td><td>{{ $placement?->roll_number ?? '—' }}</td><td><x-status-badge :value="$student->status->value" :label="ucfirst(strtolower($student->status->value))" /></td>
-                <td><div class="classes-row-actions"><x-action-link :href="route('students.show', $student)" label="View" icon="eye" :aria-label="'View '.$student->fullName()" />@can('update', $student)<x-action-link :href="route('students.edit', $student)" label="Edit" icon="pencil" :aria-label="'Edit '.$student->fullName()" />@endcan</div></td></tr>
+                <td><div class="classes-row-actions"><x-action-link :href="route('students.show', $student)" label="View" :icon-only="true" icon="eye" :aria-label="'View '.$student->fullName()" />@can('update', $student)<x-action-link :href="route('students.edit', $student)" label="Edit" :icon-only="true" icon="pencil" :aria-label="'Edit '.$student->fullName()" />@if($student->status === \App\Enums\StudentStatus::Active)<x-student-deactivate-action :student="$student" :placement="$placement" />
+@endif
+@endcan
+</div></td></tr>
             @empty
                 <tr><td colspan="8">No students match your filters.</td></tr>
             @endforelse

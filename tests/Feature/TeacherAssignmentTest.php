@@ -146,6 +146,25 @@ class TeacherAssignmentTest extends TestCase
         $this->post($this->base.'/'.$a->id.'/activate')->assertSessionHasErrors('conflict');
     }
 
+    public function test_class_teacher_cannot_cover_multiple_sections_or_classes_and_reactivation_is_checked(): void
+    {
+        $admin = $this->admin();
+        $ids = [...$this->context($admin), 'assignment_type' => 'CLASS_TEACHER', 'subject_id' => null];
+        $first = app(TeacherAssignmentService::class)->create($admin, $ids);
+        $section = Section::factory()->create(['class_id' => $ids['class_id'], 'name' => 'B']);
+        $otherClass = SchoolClass::factory()->create();
+        $otherSection = Section::factory()->create(['class_id' => $otherClass->id]);
+        $this->actingAs($admin)->post($this->base, [...$ids, 'section_id' => $section->id])
+            ->assertSessionHasErrors('teacher_id');
+        $other = [...$ids, 'class_id' => $otherClass->id, 'section_id' => $otherSection->id];
+        $this->post($this->base, $other)->assertSessionHasErrors('teacher_id');
+        $this->post($this->base.'/'.$first->id.'/deactivate')->assertSessionHasNoErrors();
+        $this->post($this->base, $other)->assertSessionHasNoErrors();
+        $this->post($this->base.'/'.$first->id.'/activate')->assertSessionHasErrors('teacher_id');
+        app(CurrentSchool::class)->set($admin->school);
+        $this->assertSame(1, TeacherAssignment::where('status', 'ACTIVE')->count());
+    }
+
     public function test_subject_co_teaching_is_allowed(): void
     {
         $admin = $this->admin();
@@ -425,18 +444,18 @@ class TeacherAssignmentTest extends TestCase
         $target = User::factory()->create(['school_id' => $admin->school_id]);
         $this->mock(AuditLogger::class)->shouldReceive('record')->twice()->andThrow(new \RuntimeException('Audit failed'));
         try {
-            app(TeacherAssignmentService::class)->create($admin,$ids);
+            app(TeacherAssignmentService::class)->create($admin, $ids);
             $this->fail('Expected rollback.');
         } catch (\RuntimeException $e) {
-            $this->assertSame('Audit failed',$e->getMessage());
+            $this->assertSame('Audit failed', $e->getMessage());
         }
         try {
-            app(EmployeeAccountLinker::class)->link($admin,$target,$employeeId);
+            app(EmployeeAccountLinker::class)->link($admin, $target, $employeeId);
             $this->fail('Expected rollback.');
         } catch (\RuntimeException $e) {
-            $this->assertSame('Audit failed',$e->getMessage());
+            $this->assertSame('Audit failed', $e->getMessage());
         }
-        $this->assertDatabaseCount('teacher_assignments',0);
-        $this->assertDatabaseHas('users',['id' => $target->id, 'employee_id' => null]);
+        $this->assertDatabaseCount('teacher_assignments', 0);
+        $this->assertDatabaseHas('users', ['id' => $target->id, 'employee_id' => null]);
     }
 }

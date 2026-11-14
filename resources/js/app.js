@@ -1,3 +1,4 @@
+import './student-deactivation';
 import './student-import';
 import './student-enrollment';
 import './student-progression';
@@ -5,6 +6,9 @@ import './guardian-editor';
 import './student-admission';
 import './teacher-photo';
 import './employee-form';
+import './profile-preview';
+import './exam-terms';
+import './assessment-plans';
 import './student-list-filters';
 import './subject-class-setup';
 import './list-tables';

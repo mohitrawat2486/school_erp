@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ExamIndexRequest;
 use App\Http\Requests\SaveExamRequest;
 use App\Http\Requests\SelectExamSetupRequest;
+use App\Models\AssessmentPlan;
 use App\Models\Exam;
 use App\Services\ExamDirectory;
 use App\Services\ExamService;
@@ -41,7 +42,8 @@ class ExamController extends Controller
         Gate::authorize('view', $exam);
         $exam->load(ExamDirectory::RELATIONS);
 
-        return view('exams.show', ['exam' => $exam, 'subjects' => $exam->examSubjects()->with(ExamSubjectDirectory::RELATIONS)->orderBy('subject_id')->paginateTable(20, ['*'], 'subjects_page')->withQueryString()]);
+        return view('exams.show', ['exam' => $exam, 'assessmentPlan' => AssessmentPlan::whereHas('setupExams', fn ($links) => $links->where('exam_id', $exam->id))->first(),
+            'subjects' => $exam->examSubjects()->with(ExamSubjectDirectory::RELATIONS)->orderBy('subject_id')->paginateTable(20, ['*'], 'subjects_page')->withQueryString()]);
     }
 
     public function edit(Exam $exam): View

@@ -1,0 +1,43 @@
+<x-app-layout :title="$plan->exists ? 'Edit assessment draft' : 'Create assessment plan'" :full-width="true">
+<div class="assessment-workspace" data-assessment-editor data-options-url="{{ route('assessment-plans.options') }}" data-fields="{{ json_encode($fields) }}" data-subjects-ready="{{ count($subjectRows) && !$existing ? 'true' : 'false' }}">
+    <header class="classes-page-header"><div><p class="student-form-eyebrow">Examinations · {{ $plan->exists ? $plan->presetName() : 'Classes 1–12' }}</p><h1>{{ $plan->exists ? 'Edit assessment draft' : 'Create assessment plan' }}</h1><p>Review the reference settings and save a draft for your school's approval.</p></div><a href="{{ route('assessment-plans.index') }}" class="class-help-trigger"><x-icon name="chevron-left" /><span>Back to plans</span></a></header>
+    <x-admin-feedback />
+    @error('version')<p class="assessment-note"><a href="{{ route('assessment-plans.edit', $plan) }}">Reload the latest draft</a> before saving again.</p>@enderror
+    @if(!$plan->exists)
+        <form action="{{ route('assessment-plans.create') }}" method="GET" class="assessment-scope employee-profile-card" data-assessment-scope>
+            <div class="student-field"><label for="setup-year">Academic year</label><select name="academic_year_id" id="setup-year" required><option value="">Choose an academic year</option>@foreach($years as $option)<option value="{{ $option->id }}" @selected($year?->id === $option->id)>{{ $option->name }}</option>@endforeach</select></div>
+            <div class="student-field"><label for="setup-class">Class</label><select name="class_id" id="setup-class" required><option value="">Choose a class</option>@foreach($classes as $option)<option value="{{ $option->id }}" @selected($class?->id === $option->id)>{{ $option->name }}</option>@endforeach</select></div>
+            <button class="class-help-trigger">Load subjects</button>
+        </form>
+        @if($years->isEmpty() || $classes->isEmpty())<p class="assessment-note">An active class and a draft or active academic year are needed. Ask your administrator to complete that setup first.</p>@endif
+    @else
+        <div class="employee-profile-card assessment-context"><strong>{{ $class->name }} · {{ $year->name }}</strong><span>Class level {{ $plan->grade_level }} · Draft version {{ $plan->version }}</span><p>The class, class level and academic year stay fixed for this plan.</p></div>
+    @endif
+    <p class="assessment-note" data-assessment-loading role="status" hidden>Loading the assigned subjects…</p>
+    <div class="term-form-errors" data-assessment-error role="alert" hidden></div>
+    <p class="assessment-note" data-assessment-existing @if(!$existing) hidden @endif>A plan already exists for this class and academic year. <a data-assessment-existing-link @if($existing) href="{{ route('assessment-plans.show', $existing) }}" @endif>Open the existing plan</a>.</p>
+    <form method="POST" action="{{ $plan->exists ? route('assessment-plans.update', $plan) : route('assessment-plans.store') }}" data-assessment-form>
+        @csrf
+        @if($plan->exists)@method('PUT')<input type="hidden" name="version" value="{{ $version }}">
+        @else<input type="hidden" name="academic_year_id" value="{{ $year?->id }}"><input type="hidden" name="class_id" value="{{ $class?->id }}">
+        <section class="employee-profile-card assessment-intro"><div class="student-field"><label for="grade_level">Class level <span aria-hidden="true">*</span></label><select id="grade_level" name="grade_level" required><option value="">Choose level 1–12</option><optgroup label="Classes 1–8">@foreach(range(1,8) as $level)<option value="{{ $level }}" @selected((string)$grade === (string)$level)>{{ $level }}</option>@endforeach</optgroup><optgroup label="Classes 9–10">@foreach(range(9,10) as $level)<option value="{{ $level }}" @selected((string)$grade === (string)$level)>{{ $level }}</option>@endforeach</optgroup><optgroup label="Classes 11–12">@foreach(range(11,12) as $level)<option value="{{ $level }}" @selected((string)$grade === (string)$level)>{{ $level }}</option>@endforeach</optgroup></select></div><p>Choose the level explicitly to use the Classes 1–8 or Classes 9–12 preset. The plan uses only this class's assigned subjects, including its stream subjects where configured.</p></section>
+        @endif
+        <section class="employee-profile-card assessment-section"><div class="assessment-section-heading"><div><h2>Assessment rounds</h2><p>The uploaded form supplies the reference weights. Dates can remain blank while you prepare the draft.</p></div><span data-assessment-weight-total role="status">Weights must total 100%</span></div>
+            <div class="assessment-round-grid">@foreach($rounds as $code => $round)<fieldset class="assessment-round"><legend>{{ config('assessment-plans.junior.rounds.'.$code.'.name') }}</legend>
+                <div class="student-field"><label for="round-{{ $code }}-name">Name</label><input id="round-{{ $code }}-name" name="rounds[{{ $code }}][name]" value="{{ $round['name'] }}" maxlength="100" required></div>
+                <div class="student-field"><label for="round-{{ $code }}-weight">Theory weight (%)</label><input id="round-{{ $code }}-weight" name="rounds[{{ $code }}][weight]" type="number" min="0" max="100" step="0.01" value="{{ $round['weight'] }}" required data-assessment-weight></div>
+                <div class="student-field"><label for="round-{{ $code }}-start">Start date</label><input id="round-{{ $code }}-start" name="rounds[{{ $code }}][start_date]" type="date" value="{{ $round['start_date'] }}" min="{{ $year?->start_date->format('Y-m-d') }}" max="{{ $year?->end_date->format('Y-m-d') }}"></div>
+                <div class="student-field"><label for="round-{{ $code }}-end">End date</label><input id="round-{{ $code }}-end" name="rounds[{{ $code }}][end_date]" type="date" value="{{ $round['end_date'] }}" min="{{ $year?->start_date->format('Y-m-d') }}" max="{{ $year?->end_date->format('Y-m-d') }}"></div>
+            </fieldset>@endforeach</div>
+        </section>
+        <section class="employee-profile-card assessment-section"><div class="assessment-section-heading"><div><h2>Subject marks settings</h2><p>Unit-test values come from the reference form; other values are copied from this class's subject settings. Blank values remain pending. Enter 0 for project/practical when none applies.</p></div><span data-assessment-subject-count>{{ count($subjectRows) }} subjects</span></div>
+            <p class="assessment-note" data-assessment-no-subjects @if(count($subjectRows)) hidden @endif>Choose a year and class to load their assigned subjects. If none are assigned, ask your administrator to map subjects for that class and year.</p>
+            <div class="assessment-matrix" data-assessment-matrix @if(!count($subjectRows)) hidden @endif tabindex="0" role="region" aria-label="Subject marks settings"><table><thead><tr><th>Subject</th>@foreach($fields as $field => $label)<th>{{ $label }}</th>@endforeach</tr></thead><tbody data-assessment-subjects>
+                @foreach($subjectRows as $index => $row)<tr><th scope="row"><span>{{ $row['subject_name'] }}</span><input type="hidden" name="subjects[{{ $index }}][class_subject_id]" value="{{ $row['class_subject_id'] }}"></th>@foreach($fields as $field => $label)<td data-label="{{ $label }}"><input name="subjects[{{ $index }}][{{ $field }}]" aria-label="{{ $row['subject_name'].' · '.$label }}" type="number" step="0.01" min="{{ in_array($field, ['session_practical_max_marks','passing_marks'], true) ? '0' : '0.01' }}" max="9999.99" value="{{ $row[$field] }}" placeholder="Pending"></td>@endforeach</tr>@endforeach
+            </tbody></table></div>
+        </section>
+        <section class="employee-profile-card assessment-section"><div class="student-field"><label for="notes">Notes for the school review</label><textarea name="notes" id="notes" rows="3" maxlength="2000" placeholder="Record any class-specific questions or settings to confirm.">{{ $notes }}</textarea></div><p class="assessment-note">This saves a draft setup. Passing, rounding, absence and attendance rules need school confirmation before the plan is used for official results.</p></section>
+        <div class="assessment-form-actions"><a href="{{ $plan->exists ? route('assessment-plans.show', $plan) : route('assessment-plans.index') }}" class="class-help-trigger">Cancel</a><button class="classes-add-button button-primary" data-assessment-save @disabled(!count($subjectRows) || $existing)><x-icon name="check" /><span>Save draft plan</span></button></div>
+    </form>
+</div>
+</x-app-layout>

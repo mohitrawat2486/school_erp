@@ -1,4 +1,5 @@
 <x-app-layout title="Teachers" :full-width="true">
+<div data-teacher-directory>
 <div data-list-sync="teacher-directory-header" class="list-page-header mb-6 flex flex-wrap items-center justify-between gap-4"><div><p class="text-sm font-semibold uppercase tracking-widest text-[#8b2f24]">Employees</p><h1 class="mt-2 text-3xl font-bold">Teachers</h1><p class="mt-2 text-slate-500">Manage teacher profiles and teaching responsibilities in one place.</p></div>
 @can('create', \App\Models\TeacherProfile::class)
 <a href="{{ route('teachers.create', ['directory'=>$directory]) }}" class="rounded-lg bg-[#8b2f24] px-5 py-3 font-semibold text-white button-primary"><x-icon name="plus" /><span>Add teacher profile</span></a>
@@ -9,10 +10,13 @@
 <x-data-table :records="$profiles" title="Teacher directory" icon="teacher"><table class="w-full text-left text-sm"><thead class="bg-slate-50"><tr><th class="p-4">Teacher</th><th class="p-4">Specialization</th><th class="p-4">Profile status</th>@if($canViewAssignments)<th class="p-4">Assignments</th>@endif<th class="p-4">Actions</th></tr></thead><tbody>
 @forelse($profiles as $profile)
 <tr class="border-t border-slate-200"><td class="p-4"><div class="teacher-person"><x-teacher-avatar :profile="$profile" /><div><strong>{{ $profile->employee->fullName() }}</strong><span>{{ $profile->employee->employee_number }}</span></div></div></td><td class="p-4"><span class="font-semibold">{{ $profile->specialization ?: '—' }}</span>@if($profile->experience !== null)<span class="teacher-experience">{{ $profile->experience }} years experience</span>@endif</td><td class="p-4"><x-status-badge :value="$profile->status->value" :muted="!$profile->isEligible()" /></td>@if($canViewAssignments)<td class="p-4">@if($year)<span class="assignment-count {{ $profile->current_assignments_count ? '' : 'is-empty' }}">{{ $profile->current_assignments_count ? $profile->current_assignments_count.' active' : 'Not assigned' }}</span>@else<span class="text-xs text-slate-500">No current year</span>@endif</td>@endif
-<td class="p-4"><div class="table-actions"><x-action-link :href="route('teachers.show', ['teacher_profile'=>$profile->id, 'directory'=>$directory])" label="View profile" :aria-label="'View profile for '.$profile->employee->fullName()" />
+<td class="p-4"><div class="table-actions"><x-action-link :href="route('teachers.show', ['teacher_profile'=>$profile->id, 'directory'=>$directory])" :data-teacher-preview-url="route('teachers.preview', ['teacher_profile'=>$profile->id, 'directory'=>$directory])" aria-haspopup="dialog" aria-controls="teacher-preview-dialog" label="View profile" :aria-label="'View profile for '.$profile->employee->fullName()" />
 @if($canViewAssignments)<x-action-link :href="route('assignments.index', ['teacher_id'=>$profile->id, ...($year ? ['academic_year_id'=>$year->id, 'status'=>'ACTIVE'] : []), 'directory'=>$directory])" label="Assignments" icon="assignment" :primary="true" :aria-label="'View assignments for '.$profile->employee->fullName()" />@endif
 </div></td></tr>
 @empty
 <tr><td colspan="{{ $canViewAssignments ? 5 : 4 }}" class="p-8 text-center text-slate-500">No teacher profiles match your filters.</td></tr>
 @endforelse
-</tbody></table></x-data-table></x-app-layout>
+</tbody></table></x-data-table>
+<x-profile-preview-dialog type="teacher" title="Teacher profile" description="Qualifications, teaching availability and related records." />
+</div>
+</x-app-layout>

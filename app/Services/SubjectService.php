@@ -35,6 +35,20 @@ class SubjectService
             $this->authorize($actor, $subject);
             $record = $subject ? Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail() : new Subject;
             $creating = ! $record->exists;
+            $data['name'] = trim($data['name']);
+            $names = Subject::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($data['name'])]);
+            if (! $creating) {
+                $names->whereKeyNot($record->id);
+            }
+            if ($names->exists()) {
+                throw ValidationException::withMessages(['name' => 'This subject already exists.']);
+            }
+            if ($creating) {
+                $sequence = 1;
+                do {
+                    $data['code'] = 'SUB-'.str_pad((string) $sequence++, 4, '0', STR_PAD_LEFT);
+                } while (Subject::where('code', $data['code'])->exists());
+            }
             $query = Subject::where('code', $data['code']);
             if (! $creating) {
                 $query->whereKeyNot($record->id);

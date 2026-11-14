@@ -6,10 +6,14 @@ use App\Enums\ExamTermStatus;
 use App\Http\Requests\ExamIndexRequest;
 use App\Http\Requests\SaveExamTermRequest;
 use App\Http\Requests\SelectExamSetupRequest;
+use App\Models\AcademicYear;
+use App\Models\Exam;
 use App\Models\ExamTerm;
 use App\Services\ExamDirectory;
-use App\Services\ExamSetupSelection;
 use App\Services\ExamTermService;
+use App\Support\CurrentSchool;
+use App\Support\ExamSetup;
+use App\Support\ExamTermWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,21 +23,45 @@ class ExamTermController extends Controller
 {
     public function index(ExamIndexRequest $request, ExamDirectory $directory): View
     {
-        return view('exam-terms.index', ['terms' => $directory->search($request->validated(), true), 'filters' => $request->validated()]);
+        $filters = $request->validated();
+        $currentYear = app(CurrentSchool::class)->academicYear();
+        if ($request->query() === [] && $currentYear) {
+            $filters['academic_year_id'] = $currentYear->id;
+        }
+        $yearId = $filters['academic_year_id'] ?? null;
+        $base = ExamTerm::when($yearId, fn ($terms) => $terms->where('academic_year_id', $yearId));
+        $years = AcademicYear::withTrashed()->orderByDesc('start_date')->orderByDesc('id')->get();
+        $writableYears = $years->filter(fn ($year) => ExamSetup::writable($year));
+        $defaultYear = $writableYears->firstWhere('id', $yearId) ?? $writableYears->firstWhere('id', $currentYear?->id) ?? $writableYears->first();
+        $failedMode = $request->session()->has('errors') ? $request->old('_term_mode') : null;
+        $failedTerm = in_array($failedMode, ['edit', 'status'], true) && is_scalar($request->old('_term_id')) ? ExamTerm::with('academicYear')->find($request->old('_term_id')) : null;
+
+        return view('exam-terms.index', [
+            'terms' => $directory->search($filters, true), 'filters' => $filters,
+            'years' => $years, 'writableYears' => $writableYears, 'defaultYear' => $defaultYear,
+            'selectedYear' => $years->firstWhere('id', $yearId),
+            'totals' => ['terms' => (clone $base)->count(), 'active' => (clone $base)->where('status', 'ACTIVE')->count(), 'inactive' => (clone $base)->where('status', 'INACTIVE')->count(), 'exams' => Exam::when($yearId, fn ($exams) => $exams->where('academic_year_id', $yearId))->count()],
+            'failedMode' => $failedMode, 'failedTerm' => $failedTerm,
+        ]);
     }
 
-    public function create(SelectExamSetupRequest $request, ExamSetupSelection $selection): View
+    public function create(SelectExamSetupRequest $request): View
     {
-        $data = $selection->select($request->validated(), true);
+        $years = AcademicYear::whereIn('status', ['DRAFT', 'ACTIVE'])->orderByDesc('start_date')->orderByDesc('id')->get();
+        $yearId = $request->validated('academic_year_id');
+        $year = $yearId ? $years->firstWhere('id', $yearId) : ($years->firstWhere('id', app(CurrentSchool::class)->academicYear()?->id) ?? $years->first());
+        abort_if($yearId && ! $year, 404);
 
-        return view(isset($data['step']) ? 'exams.select' : 'exam-terms.form', $data);
+        return view('exam-terms.form', ['record' => new ExamTerm, 'years' => $years, 'defaultYear' => $year, 'context' => [], 'selection' => []]);
     }
 
     public function store(SaveExamTermRequest $request, ExamTermService $service): RedirectResponse
     {
         $term = $service->save($request->user(), null, $request->validated());
 
-        return redirect()->route('exam-terms.show', $term)->with('status', 'Exam term created.');
+        return isset($request->validated()['directory'])
+            ? redirect()->route('exam-terms.index', $request->validated('directory'))->with('status', 'Exam term created.')
+            : redirect()->route('exam-terms.show', $term)->with('status', 'Exam term created.');
     }
 
     public function show(ExamTerm $exam_term): View
@@ -54,20 +82,24 @@ class ExamTermController extends Controller
     {
         $service->save($request->user(), $exam_term, $request->validated());
 
-        return redirect()->route('exam-terms.show', $exam_term)->with('status', 'Exam term saved.');
+        return isset($request->validated()['directory'])
+            ? redirect()->route('exam-terms.index', $request->validated('directory'))->with('status', 'Exam term saved.')
+            : redirect()->route('exam-terms.show', $exam_term)->with('status', 'Exam term saved.');
     }
 
     public function activate(Request $request, ExamTerm $exam_term, ExamTermService $service): RedirectResponse
     {
+        $data = $request->validate(ExamTermWorkspace::rules());
         $service->setStatus($request->user(), $exam_term, ExamTermStatus::Active);
 
-        return back()->with('status', 'Exam term activated.');
+        return isset($data['directory']) ? redirect()->route('exam-terms.index', $data['directory'])->with('status', 'Exam term activated.') : back()->with('status', 'Exam term activated.');
     }
 
     public function deactivate(Request $request, ExamTerm $exam_term, ExamTermService $service): RedirectResponse
     {
+        $data = $request->validate(ExamTermWorkspace::rules());
         $service->setStatus($request->user(), $exam_term, ExamTermStatus::Inactive);
 
-        return back()->with('status','Exam term deactivated.');
+        return isset($data['directory']) ? redirect()->route('exam-terms.index', $data['directory'])->with('status', 'Exam term deactivated.') : back()->with('status', 'Exam term deactivated.');
     }
 }

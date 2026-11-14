@@ -14,6 +14,7 @@ use App\Support\CurrentSchool;
 use App\Support\TeacherWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -74,6 +75,20 @@ class TeacherProfileController extends Controller
     public function show(Request $request, TeacherProfile $teacher_profile): View
     {
         Gate::authorize('view', $teacher_profile);
+
+        return view('teachers.show', $this->profileData($request, $teacher_profile));
+    }
+
+    public function preview(Request $request, TeacherProfile $teacher_profile): Response
+    {
+        Gate::authorize('view', $teacher_profile);
+
+        return response()->view('teachers.partials.preview', $this->profileData($request, $teacher_profile))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function profileData(Request $request, TeacherProfile $teacher_profile): array
+    {
         $teacher_profile->load('employee');
 
         $year = app(CurrentSchool::class)->academicYear();
@@ -81,7 +96,7 @@ class TeacherProfileController extends Controller
             $year = null;
         }
 
-        return view('teachers.show', ['profile' => $teacher_profile, 'year' => $year, 'workspace' => TeacherWorkspace::context($request)]);
+        return ['profile' => $teacher_profile, 'year' => $year, 'workspace' => TeacherWorkspace::context($request)];
     }
 
     public function edit(Request $request, TeacherProfile $teacher_profile): View

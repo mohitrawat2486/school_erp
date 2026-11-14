@@ -120,6 +120,29 @@ if (root) {
     const close = () => dialog.close(); root.querySelectorAll('[data-import-cancel]').forEach(button => button.addEventListener('click', close)); dialog.addEventListener('close', () => { document.documentElement.classList.remove('class-help-open'); node('review').focus(); });
     dialog.addEventListener('click', event => { if (event.target !== dialog) return; const box = dialog.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close(); });
     dialog.addEventListener('keydown', event => { if (event.key !== 'Tab') return; const items = [...dialog.querySelectorAll('button:not([disabled]), input')], first = items[0], last = items.at(-1); if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.querySelector('h2'))) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); } });
+    const successDialog = node('success');
+    const showSuccess = () => {
+        if (!state.importStatus.done) return;
+        const imported = state.importStatus.imported.size;
+        node('success-text').textContent = imported ? `${imported} ${imported === 1 ? 'student was' : 'students were'} imported successfully.` : 'The import finished. No students were imported.';
+        node('success-total').textContent = String(state.rawRows.length);
+        node('success-imported').textContent = String(imported);
+        node('success-skipped').textContent = String(state.importStatus.skipped.size);
+        node('success-skipped-help').hidden = !state.importStatus.skipped.size;
+        successDialog.showModal();
+        document.documentElement.classList.add('class-help-open');
+        successDialog.querySelector('h2').focus();
+    };
+    node('success-open').addEventListener('click', showSuccess);
+    root.querySelectorAll('[data-import-success-close]').forEach(button => button.addEventListener('click', () => successDialog.close()));
+    successDialog.addEventListener('close', () => { document.documentElement.classList.remove('class-help-open'); node('success-open').focus(); });
+    successDialog.addEventListener('click', event => { if (event.target !== successDialog) return; const box = successDialog.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) successDialog.close(); });
+    successDialog.addEventListener('keydown', event => {
+        if (event.key !== 'Tab') return;
+        const items = [...successDialog.querySelectorAll('button, a[href]')], first = items[0], last = items.at(-1);
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === successDialog.querySelector('h2'))) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
     node('confirm-check').addEventListener('change', () => node('start').disabled = !node('confirm-check').checked);
     node('start').addEventListener('click', async () => {
         if (!state.reviewToken || !node('confirm-check').checked || state.busy) return;
@@ -134,6 +157,11 @@ if (root) {
             } while (!completed);
             state.importStatus.done = true; node('live').textContent = 'Import completed.';
         } catch (failure) { error([failure.message, `The current batch was not confirmed. ${state.importStatus.imported.size} students from earlier confirmed batches remain saved. Use Review import to retry safely, or validate again after corrections.`]); }
-        finally { setBusy(false); renderGrid(); node('result').hidden = false; node('result-text').textContent = `${state.importStatus.imported.size} imported · ${state.importStatus.skipped.size} skipped · ${state.rawRows.length - state.importStatus.imported.size - state.importStatus.skipped.size} not yet confirmed. ${completed ? 'No invalid rows were imported.' : 'The pasted data remains available.'}`; }
+        finally {
+            setBusy(false); renderGrid(); node('result').hidden = false;
+            node('result-text').textContent = `${state.importStatus.imported.size} imported · ${state.importStatus.skipped.size} skipped · ${state.rawRows.length - state.importStatus.imported.size - state.importStatus.skipped.size} not yet confirmed. ${completed ? 'No invalid rows were imported.' : 'The pasted data remains available.'}`;
+            node('success-open').hidden = !completed;
+            if (completed) showSuccess();
+        }
     });
 }

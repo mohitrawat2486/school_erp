@@ -94,10 +94,39 @@ class SubjectModuleTest extends TestCase
         $other = User::factory()->create();
         app(CurrentSchool::class)->set($other->school);
         Subject::factory()->create(['code' => 'ENG']);
-        $this->actingAs($admin)->post($this->catalog, ['name' => 'English', 'code' => 'ENG', 'type' => 'CORE'])->assertSessionHasErrors('code');
-        $this->post($this->catalog, ['name' => '', 'code' => 'bad code', 'type' => 'INVALID', 'school_id' => 999, 'status' => 'INACTIVE'])->assertSessionHasErrors(['name', 'code', 'type', 'school_id', 'status']);
+        app(CurrentSchool::class)->set($admin->school);
+        $duplicate = Subject::factory()->create(['code' => 'OTHER']);
+        $this->actingAs($admin)->put($this->catalog.'/'.$duplicate->id, ['name' => 'English', 'code' => 'ENG', 'type' => 'CORE'])->assertSessionHasErrors('code');
+        $this->post($this->catalog, ['name' => '', 'code' => 'bad code', 'type' => 'INVALID', 'school_id' => 999, 'status' => 'INACTIVE'])->assertSessionHasErrors(['name', 'type', 'school_id', 'status']);
         $this->put($this->catalog.'/'.$subject->id, ['name' => 'English', 'code' => 'ENG', 'type' => 'CORE'])->assertRedirect();
+        $this->assertDatabaseCount('subjects', 3);
+    }
+
+    public function test_subject_codes_are_automatic_and_skip_existing_codes(): void
+    {
+        $admin = $this->admin();
+        Subject::factory()->create(['code' => 'SUB-0001', 'status' => 'INACTIVE']);
+        $this->actingAs($admin)->get($this->catalog.'/create')->assertOk()->assertDontSee('name="code"', false);
+        $this->post($this->catalog, ['name' => 'English', 'type' => 'CORE'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('subjects', ['name' => 'English', 'code' => 'SUB-0002']);
+        $this->post($this->catalog, ['name' => 'Maths', 'code' => 'CUSTOM', 'type' => 'CORE'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('subjects', ['name' => 'Maths', 'code' => 'SUB-0003']);
+    }
+
+    public function test_duplicate_subject_names_are_rejected_on_create_and_update(): void
+    {
+        $admin = $this->admin();
+        $subject = Subject::factory()->create(['name' => 'English', 'code' => 'ENG']);
+        $other = Subject::factory()->create(['name' => 'Maths', 'code' => 'MATH']);
+        $this->actingAs($admin)->from($this->catalog.'/create')
+            ->post($this->catalog, ['name' => ' english ', 'code' => 'ENG2', 'type' => 'CORE'])
+            ->assertSessionHasErrors(['name' => 'This subject already exists.']);
+        $this->put($this->catalog.'/'.$other->id, ['name' => 'ENGLISH', 'code' => 'MATH', 'type' => 'CORE'])
+            ->assertSessionHasErrors('name');
+        $this->put($this->catalog.'/'.$subject->id, ['name' => 'English', 'code' => 'ENG', 'type' => 'CORE'])
+            ->assertSessionHasNoErrors();
         $this->assertDatabaseCount('subjects', 2);
+        $this->assertSame('Maths', $other->fresh()->name);
     }
 
     public function test_subject_status_retains_records_and_audits(): void
@@ -105,6 +134,10 @@ class SubjectModuleTest extends TestCase
         $admin = $this->admin();
         $subject = Subject::factory()->create();
         $url = $this->catalog.'/'.$subject->id;
+        $this->actingAs($admin)->get($this->catalog)->assertOk()
+            ->assertSee('aria-label="Deactivate '.$subject->name.'"', false)
+            ->assertSee('Confirm deactivation')
+            ->assertSee('This changes availability across the school.');
         $this->actingAs($admin)->post($url.'/deactivate')->assertRedirect();
         $this->assertDatabaseHas('subjects', ['id' => $subject->id, 'status' => 'INACTIVE']);
         $this->post($url.'/activate')->assertRedirect();

@@ -55,6 +55,7 @@
                     <p class="sidebar-group-label">Examinations</p>
                 @endif
                 @can('exam.view')
+                    <x-sidebar-link :href="route('assessment-plans.index')" :active="request()->routeIs('assessment-plans.*')" icon="books" label="Exam Plans" />
                     <x-sidebar-link :href="route('exam-terms.index')" :active="request()->routeIs('exam-terms.*')" icon="calendar" label="Exam Terms" />
                     <x-sidebar-link :href="route('exams.index')" :active="request()->routeIs('exams.*')" icon="assignment" label="Exam Setup" />
                     <x-sidebar-link :href="route('exam-subjects.index')" :active="request()->routeIs('exam-subjects.*')" icon="book" label="Exam Subjects" />
