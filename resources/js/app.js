@@ -1,3 +1,4 @@
+import './result-generation';
 import './student-deactivation';
 import './student-import';
 import './student-enrollment';

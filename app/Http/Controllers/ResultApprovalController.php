@@ -16,6 +16,15 @@ use Illuminate\Validation\Rule;
 
 class ResultApprovalController extends Controller
 {
+    private function generationOptions(): array
+    {
+        return [
+            'generationExams' => Exam::with(['academicYear', 'schoolClass'])->where('status', 'MARKS_ENTRY')
+                ->whereDoesntHave('resultBatches', fn ($b) => $b->where('status', '!=', 'RETURNED'))->orderByDesc('id')->get(),
+            'generationSchemes' => GradingScheme::where('status', 'ACTIVE')->orderBy('name')->get(),
+        ];
+    }
+
     public function index(Request $request)
     {
         Gate::authorize('viewAny', ResultBatch::class);
@@ -28,7 +37,8 @@ class ResultApprovalController extends Controller
             $q->where('status', $filters['status']);
         }
 
-        return view('results.index', ['batches' => $q->orderByDesc('id')->paginateTable(20)->withQueryString(), 'filters' => $filters]);
+        return view('results.index', ['batches' => $q->orderByDesc('id')->paginateTable(20)->withQueryString(), 'filters' => $filters]
+            + (Gate::allows('create', ResultBatch::class) ? $this->generationOptions() : []));
     }
 
     public function create(Request $request)
@@ -57,7 +67,7 @@ class ResultApprovalController extends Controller
             $records = $q->orderByDesc('id')->paginateTable(20)->withQueryString();
         }
 
-        return view('results.create', compact('exam', 'scheme', 'records', 'data'));
+        return view('results.create', compact('exam', 'scheme', 'records', 'data') + $this->generationOptions());
     }
 
     public function store(Request $request, ResultApprovalService $service)

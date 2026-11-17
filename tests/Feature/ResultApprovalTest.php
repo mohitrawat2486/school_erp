@@ -44,6 +44,11 @@ class ResultApprovalTest extends TestCase
         $c = $this->context();
         $s = $this->scheme($c);
         $this->locked($c);
+        $this->actingAs($c['admin'])->get('/results')->assertOk()
+            ->assertSee('id="result-generation-dialog"', false)
+            ->assertSee('name="exam_id"', false)
+            ->assertSee('name="grading_scheme_id"', false)
+            ->assertSee('Confirm generation');
         $this->actingAs($c['admin'])->get('/results/create')->assertOk();
         $this->get('/results/create?exam_id='.$c['exam']->id)->assertOk();
         $this->get('/results/create?exam_id='.$c['exam']->id.'&grading_scheme_id='.$s->id)->assertOk()->assertSee('Confirm generation');
