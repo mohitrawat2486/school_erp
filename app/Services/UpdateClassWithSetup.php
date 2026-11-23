@@ -23,6 +23,12 @@ class UpdateClassWithSetup
     public function update(User $actor, SchoolClass $class, array $data): SchoolClass
     {
         abort_unless((int) $class->school_id === app(CurrentSchool::class)->id(), 403);
+        if (isset($data['subject_ids'])) {
+            $subjectIds = array_map('intval', $data['subject_ids']);
+            if (count($subjectIds) !== count(array_unique($subjectIds))) {
+                throw ValidationException::withMessages(['subject_ids' => 'Choose each subject only once.']);
+            }
+        }
 
         return DB::transaction(function () use ($actor, $class, $data) {
             School::whereKey(app(CurrentSchool::class)->id())->lockForUpdate()->firstOrFail();

@@ -102,6 +102,23 @@ class ClassSetupTest extends TestCase
         $this->assertDatabaseCount('class_subjects', 0);
     }
 
+    public function test_class_setup_service_rejects_duplicate_subjects_before_creating_anything(): void
+    {
+        $c = $this->setupData();
+        $payload = $this->payload($c);
+        $payload['subject_ids'] = [(string) $c['subjects'][0]->id, $c['subjects'][0]->id];
+
+        try {
+            app(CreateClassWithSetup::class)->create($c['admin'], $payload);
+            $this->fail('Duplicate subject assignment was accepted.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('subject_ids', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('classes', 0);
+        $this->assertDatabaseCount('class_subjects', 0);
+    }
+
     public function test_foreign_and_inactive_subjects_or_wrong_year_are_rejected(): void
     {
         $c = $this->setupData();

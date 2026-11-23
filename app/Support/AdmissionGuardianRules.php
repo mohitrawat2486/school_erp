@@ -4,9 +4,26 @@ namespace App\Support;
 
 use App\Enums\GuardianRelationship;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class AdmissionGuardianRules
 {
+    public static function validateRequired(array $data): void
+    {
+        $legacyGuardian = in_array($data['guardian_mode'] ?? null, ['new', 'existing'], true);
+        $editorRows = in_array($data['guardians_present'] ?? null, [1, '1'], true)
+            && is_array($data['guardians'] ?? null)
+            && count($data['guardians']) > 0;
+
+        if (! $legacyGuardian && ! $editorRows) {
+            throw ValidationException::withMessages(['guardians' => 'Add at least one parent or guardian before registering the student.']);
+        }
+
+        if ($editorRows && ! array_key_exists((string) ($data['primary_guardian'] ?? ''), $data['guardians'])) {
+            throw ValidationException::withMessages(['primary_guardian' => 'Choose one primary contact for this student.']);
+        }
+    }
+
     public static function rules(bool $creating = true): array
     {
         if (! $creating) {

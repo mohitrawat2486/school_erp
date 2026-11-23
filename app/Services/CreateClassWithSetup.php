@@ -12,11 +12,14 @@ use App\Support\CurrentSchool;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class CreateClassWithSetup
 {
     public function create(User $actor, array $data): SchoolClass
     {
+        $this->assertUniqueSubjectIds($data['subject_ids'] ?? []);
+
         return DB::transaction(function () use ($actor, $data) {
             School::whereKey(app(CurrentSchool::class)->id())->lockForUpdate()->firstOrFail();
             $actor = $actor->fresh();
@@ -45,5 +48,13 @@ class CreateClassWithSetup
 
             return $class;
         });
+    }
+
+    private function assertUniqueSubjectIds(array $subjectIds): void
+    {
+        $normalized = array_map('intval', $subjectIds);
+        if (count($normalized) !== count(array_unique($normalized))) {
+            throw ValidationException::withMessages(['subject_ids' => 'Choose each subject only once.']);
+        }
     }
 }

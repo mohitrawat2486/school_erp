@@ -49,6 +49,9 @@ class StudentService
         $this->authorize($actor, $student);
         Validator::make($data, ['aadhaar_number' => ['required', 'string', new AadhaarNumber]])->validate();
         Validator::make($data, AdmissionGuardianRules::rules($student === null))->validate();
+        if ($student === null) {
+            AdmissionGuardianRules::validateRequired($data);
+        }
         Validator::make($data, GuardianEditorRules::rules($data, $student))->validate();
         Validator::make($data, StudentEnrollmentRules::rules($data))->validate();
         Validator::make($data, StudentDepartureRules::rules($data))->validate();

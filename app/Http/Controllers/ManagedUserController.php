@@ -37,7 +37,13 @@ class ManagedUserController extends Controller
 
     private function form(User $user): View
     {
-        return view('administration.users.form', ['account' => $user, 'roles' => Role::orderBy('name')->get(), 'selectedRoles' => $user->exists ? DB::table('user_roles')->where('school_id', app(CurrentSchool::class)->id())->where('user_id', $user->id)->pluck('role_id')->all() : []]);
+        $roles = Role::query()
+            ->select('roles.*')
+            ->selectSub(DB::table('role_permissions')->selectRaw('count(*)')->whereColumn('role_permissions.role_id', 'roles.id'), 'permissions_count')
+            ->orderBy('name')
+            ->get();
+
+        return view('administration.users.form', ['account' => $user, 'roles' => $roles, 'selectedRoles' => $user->exists ? DB::table('user_roles')->where('school_id', app(CurrentSchool::class)->id())->where('user_id', $user->id)->pluck('role_id')->all() : []]);
     }
 
     public function store(SaveManagedUserRequest $request, UserAdministrationService $service): RedirectResponse

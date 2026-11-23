@@ -83,6 +83,17 @@ class SubjectWorkspaceTest extends TestCase
         $this->assertStringContainsString('catalog%5Bpage%5D=2', $response->headers->get('Location'));
     }
 
+    public function test_duplicate_class_ids_are_rejected_before_subject_memberships_change(): void
+    {
+        $c = $this->workspace();
+        $classes = [$c['class']->id, $c['class']->id];
+
+        $this->actingAs($c['admin'])->put($this->url($c), $this->payload($c, $classes))->assertSessionHasErrors('class_ids.1');
+
+        $this->assertDatabaseCount('class_subjects', 4);
+        $this->assertSame(0, DB::table('audit_logs')->whereIn('action', ['CLASS_SUBJECT_ACTIVATED', 'CLASS_SUBJECT_CREATED', 'CLASS_SUBJECT_DEACTIVATED'])->count());
+    }
+
     public function test_unchecking_unused_classes_requires_confirmation_and_retains_settings_and_identity(): void
     {
         $c = $this->workspace();

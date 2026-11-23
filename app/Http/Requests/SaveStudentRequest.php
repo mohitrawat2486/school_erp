@@ -12,6 +12,7 @@ use App\Support\StudentDepartureRules;
 use App\Support\StudentEnrollmentRules;
 use App\Support\StudentRules;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class SaveStudentRequest extends FormRequest
 {
@@ -20,7 +21,7 @@ class SaveStudentRequest extends FormRequest
         $student = $this->route('student');
 
         $allowed = $student ? $this->user()->can('update', $student) : $this->user()->can('create', Student::class);
-        if ((! $student && in_array($this->input('guardian_mode'), ['new', 'existing'], true)) || $this->filled('guardians_present')) {
+        if (! $student || $this->filled('guardians_present')) {
             $allowed = $allowed && $this->user()->can('create', Guardian::class);
         }
         if ($this->input('enrollment.action') === 'save' || in_array($this->input('departure.action'), ['WITHDRAW', 'TRANSFER'], true)) {
@@ -35,6 +36,30 @@ class SaveStudentRequest extends FormRequest
         return StudentRules::rules($this->route('student')) + [
             'photo' => RasterImageRules::rules(), 'school_id' => ['prohibited'], 'status' => ['prohibited'], 'photo_path' => ['prohibited'], 'id' => ['prohibited'], 'user_id' => ['prohibited'], 'class_id' => ['prohibited'], 'section_id' => ['prohibited'], 'roll_number' => ['prohibited'],
         ] + AdmissionGuardianRules::rules(! $this->route('student')) + GuardianEditorRules::rules($this->all(), $this->route('student')) + StudentEnrollmentRules::rules($this->all()) + StudentDepartureRules::rules($this->all());
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        if (! $this->route('student')) {
+            $validator->after(fn (Validator $validator) => $this->validateGuardianPresence($validator));
+        }
+    }
+
+    private function validateGuardianPresence(Validator $validator): void
+    {
+        if ($validator->errors()->isNotEmpty()) {
+            return;
+        }
+
+        try {
+            AdmissionGuardianRules::validateRequired($this->all());
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            foreach ($exception->errors() as $field => $messages) {
+                foreach ($messages as $message) {
+                    $validator->errors()->add($field, $message);
+                }
+            }
+        }
     }
 
     protected function prepareForValidation(): void

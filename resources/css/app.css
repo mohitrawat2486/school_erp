@@ -47,6 +47,7 @@
 .logout-label { display: none; }
 .app-content { width: 100%; min-width: 0; max-width: 80rem; margin: 0 auto; padding: 1.25rem 1rem 2rem; overflow-wrap: anywhere; }
 .app-content :where(fieldset, .grid > *, dl > *) { min-width: 0; }
+.user-account-form > fieldset { margin: 0; min-width: 0; padding: 0; border: 0; }
 .app-content :where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) { min-width: 0; max-width: 100%; font-size: 1rem; }
 .app-content :where(form.flex > div) { max-width: 100%; }
 .app-content :where(button, summary) { min-height: 2.75rem; }

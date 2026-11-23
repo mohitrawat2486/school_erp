@@ -22,7 +22,7 @@ class SaveSubjectClassesRequest extends FormRequest
         return [
             'academic_year_id' => ['required', 'integer', Rule::exists('academic_years', 'id')->where('school_id', $school)->whereNull('deleted_at')->whereIn('status', ['DRAFT', 'ACTIVE'])],
             'class_ids' => ['present', 'array', 'max:500'],
-            'class_ids.*' => ['required', 'integer', 'distinct', Rule::exists('classes', 'id')->where('school_id', $school)],
+            'class_ids.*' => ['required', 'integer', 'distinct:strict', Rule::exists('classes', 'id')->where('school_id', $school)],
             'setup_revision' => ['required', 'string', 'size:64'],
             'confirm_removals' => ['sometimes', 'boolean'],
             'school_id' => ['prohibited'], 'subject_id' => ['prohibited'], 'status' => ['prohibited'],
