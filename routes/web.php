@@ -61,6 +61,7 @@ Route::middleware('auth')->group(function () {
             Route::resource('academic-years', AcademicYearController::class)->parameters(['academic-years' => 'academic_year']);
         });
         Route::prefix('administration')->name('admin.')->middleware('can:rbac.view')->group(function () {
+            Route::view('design-system', 'administration.design-system')->name('design-system');
             Route::get('users', [ManagedUserController::class, 'index'])->name('users.index');
             Route::get('users/create', [ManagedUserController::class, 'create'])->name('users.create');
             Route::post('users', [ManagedUserController::class, 'store'])->name('users.store');

@@ -80,6 +80,7 @@
                     <x-sidebar-link :href="route('admin.users.index')" icon="users" label="Users" :active="request()->routeIs('admin.users.*')" />
                     <x-sidebar-link :href="route('admin.roles.index')" icon="shield" label="Roles" :active="request()->routeIs('admin.roles.*')" />
                     <x-sidebar-link :href="route('admin.permissions.index')" icon="key" label="Permissions" :active="request()->routeIs('admin.permissions.*')" />
+                    <x-sidebar-link :href="route('admin.design-system')" icon="settings" label="UI reference" :active="request()->routeIs('admin.design-system')" />
                 @endcan
                 @can('audit.view')
                     <x-sidebar-link :href="route('audit.index')" icon="audit" label="Audit logs" :active="request()->routeIs('audit.*')" />

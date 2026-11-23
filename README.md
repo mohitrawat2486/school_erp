@@ -3,6 +3,8 @@
 Laravel 13 modular monolith using PHP 8.3+, MySQL, Blade, Tailwind CSS 4 and Vite.
 The original customer prototype is preserved in `design/`; `plan.md` remains the domain specification.
 
+Project reference documents are collected in [`docs/`](docs/): [product requirements](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [engineering rules](docs/RULES.md), [design guide](docs/DESIGN.md), [task list](docs/TASKS.md), and [project memory](docs/MEMORY.md).
+
 ## Local setup
 
 1. Run `composer install` and `npm ci`.
