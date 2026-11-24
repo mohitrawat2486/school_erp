@@ -46,7 +46,11 @@ class AadhaarIdentificationTest extends TestCase
     {
         $c = $this->workspace($kind);
         $number = '234567890123';
-        $this->post('/'.$c['table'], $c['payload'] + ['aadhaar_number' => $number])->assertRedirect()->assertSessionHasNoErrors();
+        $data = $c['payload'] + ['aadhaar_number' => $number];
+        if ($kind === 'student') {
+            $data += ['guardian_mode' => 'new', 'guardian' => ['first_name' => 'Anita', 'phone' => '9876543210', 'same_address' => true], 'guardian_relationship' => 'GUARDIAN', 'guardian_emergency' => true];
+        }
+        $this->post('/'.$c['table'], $data)->assertRedirect()->assertSessionHasNoErrors();
         $record = $c['model']::firstOrFail();
         $ciphertext = DB::table($c['table'])->value('aadhaar_number');
         $this->assertNotSame($number, $ciphertext);
@@ -121,7 +125,7 @@ class AadhaarIdentificationTest extends TestCase
     public function test_forms_restore_identification_after_validation_error(string $kind): void
     {
         $c = $this->workspace($kind);
-        $form = $this->get('/'.$c['table'].'/create')->assertOk()->assertSee('name="aadhaar_number"', false)->assertSee('inputmode="numeric"', false)->assertSee('Aadhaar number')->assertDontSee('Aadhaar number (optional)');
+        $form = $this->get('/'.$c['table'].'/create')->assertOk()->assertSee('name="aadhaar_number"', false)->assertSee('inputmode="numeric"', false)->assertSee('pattern="[0-9]{12}"', false)->assertSee('maxlength="12"', false)->assertSee('Aadhaar number')->assertDontSee('Aadhaar number (optional)');
         $dom = new \DOMDocument;
         @$dom->loadHTML($form->getContent());
         $xpath = new \DOMXPath($dom);

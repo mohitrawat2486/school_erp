@@ -16,6 +16,29 @@ import './list-tables';
 import './class-teacher-setup';
 import './class-help';
 
+document.querySelectorAll('input[name="aadhaar_number"]').forEach((input) => {
+    const digitsOnly = /^[0-9]{0,12}$/;
+    let lastValid = digitsOnly.test(input.value) ? input.value : '';
+    input.addEventListener('beforeinput', (event) => {
+        if (!event.inputType.startsWith('insert') || event.data === null) return;
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? start;
+        const candidate = input.value.slice(0, start) + event.data + input.value.slice(end);
+        if (!digitsOnly.test(candidate)) event.preventDefault();
+    });
+    input.addEventListener('paste', (event) => {
+        const pasted = event.clipboardData?.getData('text') ?? '';
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? start;
+        const candidate = input.value.slice(0, start) + pasted + input.value.slice(end);
+        if (!digitsOnly.test(candidate)) event.preventDefault();
+    });
+    input.addEventListener('input', () => {
+        if (digitsOnly.test(input.value)) lastValid = input.value;
+        else input.value = lastValid;
+    });
+});
+
 const root = document.querySelector('[data-sidebar-root]');
 
 if (root) {
@@ -129,6 +152,37 @@ document.querySelectorAll('[data-marks-row]').forEach((row) => {
     const fields = [...row.querySelectorAll('[data-marks-component]')];
     const absent = row.querySelector('[data-marks-absent]');
     if (!absent) return;
+    const editingPattern = /^(?:\d{1,4}(?:\.\d{0,2})?)?$/;
+    const completePattern = /^\d{1,4}(?:\.\d{1,2})?$/;
+    fields.forEach((field) => {
+        let lastValid = field.value;
+        field.addEventListener('beforeinput', (event) => {
+            if (!event.inputType.startsWith('insert') || event.data === null) return;
+            const start = field.selectionStart ?? field.value.length;
+            const end = field.selectionEnd ?? start;
+            const candidate = field.value.slice(0, start) + event.data + field.value.slice(end);
+            if (!editingPattern.test(candidate) || candidate.length > 7) event.preventDefault();
+        });
+        field.addEventListener('paste', (event) => {
+            const pasted = event.clipboardData?.getData('text') ?? '';
+            const start = field.selectionStart ?? field.value.length;
+            const end = field.selectionEnd ?? start;
+            const candidate = field.value.slice(0, start) + pasted + field.value.slice(end);
+            if (!editingPattern.test(candidate) || candidate.length > 7) event.preventDefault();
+        });
+        field.addEventListener('input', () => {
+            if (editingPattern.test(field.value) && field.value.length <= 7) lastValid = field.value;
+            else field.value = lastValid;
+        });
+        field.addEventListener('blur', () => {
+            if (field.value.endsWith('.')) field.value = field.value.slice(0, -1);
+            lastValid = field.value;
+        });
+        field.addEventListener('invalid', () => {
+            if (field.value && !completePattern.test(field.value)) field.setCustomValidity('Enter digits with up to two decimal places.');
+        });
+        field.addEventListener('input', () => field.setCustomValidity(''));
+    });
     const refresh = () => {
         fields.forEach((field) => { field.disabled = absent.checked; if (absent.checked) field.value = ''; });
         const complete = fields.length > 0 && fields.every((field) => field.value !== '' && field.validity.valid);

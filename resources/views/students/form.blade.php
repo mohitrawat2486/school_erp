@@ -1,7 +1,7 @@
 <x-app-layout :title="$student->exists ? 'Edit Student' : 'Add Student'" :full-width="true">
 <a href="{{ $student->exists ? route('students.show', $student) : route('students.index') }}" class="workspace-back">← {{ $student->exists ? $student->fullName() : 'Students' }}</a>
 <div class="student-form-header"><div><p class="student-form-eyebrow">Students</p><h1>{{ $student->exists ? 'Edit Student' : 'Add Student' }}</h1><p>{{ $student->exists ? 'Keep student, guardian and enrollment details up to date.' : 'Add student details, guardians and class enrollment in one place.' }}</p></div><span class="student-required-note">* Required fields</span></div>
-<x-admin-feedback />
+<x-admin-feedback :show-errors="false" />
 <form action="{{ $student->exists ? route('students.update', $student) : route('students.store') }}" method="POST" enctype="multipart/form-data" class="student-admission-form" data-student-admission>
 @csrf
 @if($student->exists)

@@ -76,7 +76,7 @@ class MarksEntryTest extends TestCase
     {
         $c = $this->context();
         $this->actingAs($c['admin']);
-        foreach ([['theory_marks' => 71], ['practical_marks' => 31], ['theory_marks' => -1], ['theory_marks' => '2.001'], ['theory_marks' => 10000], ['is_absent' => true], ['remarks' => str_repeat('x', 501)], ['is_absent' => 'maybe'], ['total_marks' => 99], ['student_id' => 1], ['status' => 'VERIFIED'], ['entered_by' => 1]] as $bad) {
+        foreach ([['theory_marks' => 71], ['practical_marks' => 31], ['theory_marks' => -1], ['theory_marks' => '2.001'], ['theory_marks' => '12abc'], ['theory_marks' => '1e2'], ['theory_marks' => '12@'], ['theory_marks' => 10000], ['is_absent' => true], ['remarks' => str_repeat('x', 501)], ['is_absent' => 'maybe'], ['total_marks' => 99], ['student_id' => 1], ['status' => 'VERIFIED'], ['entered_by' => 1]] as $bad) {
             $this->post($this->url($c), $this->payload($c, $bad))->assertSessionHasErrors();
         }$this->assertDatabaseCount('student_marks', 0);
     }

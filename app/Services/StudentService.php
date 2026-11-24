@@ -47,7 +47,7 @@ class StudentService
     public function save(User $actor, ?Student $student, array $data, ?UploadedFile $photo = null): Student
     {
         $this->authorize($actor, $student);
-        Validator::make($data, ['aadhaar_number' => ['required', 'string', new AadhaarNumber]])->validate();
+        Validator::make($data, ['aadhaar_number' => ['bail', 'required', 'string', new AadhaarNumber]])->validate();
         Validator::make($data, AdmissionGuardianRules::rules($student === null))->validate();
         if ($student === null) {
             AdmissionGuardianRules::validateRequired($data);

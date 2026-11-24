@@ -20,7 +20,7 @@ final class StudentRules
             'first_name' => ['required', 'string', 'max:100'], 'middle_name' => ['nullable', 'string', 'max:100'], 'last_name' => ['nullable', 'string', 'max:100'],
             'gender' => ['nullable', Rule::in(array_keys(Student::GENDERS))],
             'blood_group' => ['nullable', Rule::in(Student::BLOOD_GROUPS)],
-            'aadhaar_number' => ['required', 'string', new AadhaarNumber],
+            'aadhaar_number' => ['bail', 'required', 'string', new AadhaarNumber],
             'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'before:admission_date'],
             'admission_date' => ['required', 'date_format:Y-m-d'], 'address' => ['nullable', 'string', 'max:2000'],
         ];
