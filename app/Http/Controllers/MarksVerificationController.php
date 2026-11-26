@@ -49,18 +49,30 @@ class MarksVerificationController extends Controller
         return view('marks-review.index', ['marks' => $query->orderByDesc('id')->paginateTable(20)->withQueryString(), 'filters' => $filters, 'exams' => $exams, 'classes' => $classes, 'subjects' => $subjects, 'selectedExamId' => $selectedExamId, 'selectedClassId' => $selectedClassId, 'selectedSubjectId' => $selectedSubjectId]);
     }
 
-    public function show(StudentMark $student_mark)
+    public function show(Request $request, StudentMark $student_mark)
     {
         Gate::authorize('view', $student_mark);
         $student_mark->load(['student', 'exam.academicYear', 'exam.schoolClass', 'examSubject.subject', 'enrollment.section', 'enteredBy', 'submittedBy', 'verifiedBy', 'lockedBy']);
+        $returnTo = session('return_to') ?: $request->query('return_to', route('marks-review.index', $request->except('return_to')));
+        $parsedReturnTo = parse_url($returnTo);
+        if (($parsedReturnTo['path'] ?? null) !== route('marks-review.index', [], false)) {
+            $returnTo = route('marks-review.index');
+        }
 
-        return view('marks-review.show', ['mark' => $student_mark]);
+        return view('marks-review.show', ['mark' => $student_mark, 'returnTo' => $returnTo]);
     }
 
     public function transition(Request $request, StudentMark $student_mark, MarksVerificationService $service)
     {
         $service->transition($request->user(), $student_mark, $request->only(['action', 'version', 'reason', 'status', 'verified_by', 'locked_by', 'total_marks']));
 
-        return redirect()->route('marks-review.show', $student_mark)->with('status', 'Marks workflow updated.');
+        $returnTo = $request->input('return_to', route('marks-review.index'));
+        $parsedReturnTo = parse_url($returnTo);
+        if (($parsedReturnTo['path'] ?? null) !== route('marks-review.index', [], false)) {
+            $returnTo = route('marks-review.index');
+        }
+
+        return redirect()->route('marks-review.show', ['student_mark' => $student_mark->id, 'return_to' => $returnTo])
+            ->with('status', 'Marks workflow updated.');
     }
 }
