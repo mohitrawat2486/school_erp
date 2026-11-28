@@ -6,6 +6,8 @@ use App\Models\AcademicYear;
 use App\Models\Exam;
 use App\Models\ExamSubject;
 use App\Models\Section;
+use App\Models\Subject;
+use App\Enums\ExamStatus;
 use App\Models\StudentMark;
 use App\Services\MarksAccess;
 use App\Services\MarksEntryService;
@@ -33,18 +35,32 @@ class MarksEntryController extends Controller
 
     public function index(Request $request, MarksAccess $access)
     {
-        $filters = $request->validate(['q' => 'nullable|string|max:100', 'academic_year_id' => 'nullable|integer|min:1', 'exam_id' => 'nullable|integer|min:1', 'class_id' => 'nullable|integer|min:1']);
-        $query = $access->subjects($request->user());
+        $filters = $request->validate(['q' => 'nullable|string|max:100', 'academic_year_id' => 'nullable|integer|min:1', 'exam_id' => 'nullable|integer|min:1', 'subject_id' => 'nullable|integer|min:1', 'status' => 'nullable|in:'.implode(',', array_map(fn ($status) => $status->value, ExamStatus::cases()))]);
+        $available = $access->subjects($request->user());
+        $query = clone $available;
         foreach (['academic_year_id', 'exam_id', 'class_id'] as $field) {
             if ($filters[$field] ?? null) {
                 $query->where($field, $filters[$field]);
             }
         }
+        if ($filters['subject_id'] ?? null) {
+            $query->where('subject_id', $filters['subject_id']);
+        }
+        if ($filters['status'] ?? null) {
+            $query->whereHas('exam', fn ($exam) => $exam->where('status', $filters['status']));
+        }
         if ($q = $filters['q'] ?? null) {
             $query->where(fn ($s) => $s->whereHas('subject', fn ($t) => $t->where('name', 'like', '%'.$q.'%')->orWhere('code', 'like', '%'.$q.'%'))->orWhereHas('exam', fn ($e) => $e->where('name', 'like', '%'.$q.'%')));
         }
 
-        return view('marks.index', ['subjects' => $query->orderByDesc('exam_id')->orderBy('subject_id')->paginateTable(20)->withQueryString(), 'filters' => $filters]);
+        return view('marks.index', [
+            'subjects' => $query->orderByDesc('exam_id')->orderBy('subject_id')->paginateTable(20)->withQueryString(),
+            'filters' => $filters,
+            'years' => AcademicYear::whereIn('id', (clone $available)->select('academic_year_id'))->orderByDesc('id')->get(),
+            'exams' => Exam::whereIn('id', (clone $available)->select('exam_id'))->when($filters['academic_year_id'] ?? null, fn ($exams, $yearId) => $exams->where('academic_year_id', $yearId))->orderBy('name')->get(),
+            'subjectsList' => Subject::whereIn('id', (clone $available)->select('subject_id'))->orderBy('name')->get(),
+            'statuses' => ExamStatus::cases(),
+        ]);
     }
 
     public function show(Request $request, ExamSubject $exam_subject, MarksAccess $access, MarksEntryService $service)
