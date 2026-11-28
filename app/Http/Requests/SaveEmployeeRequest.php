@@ -31,7 +31,7 @@ class SaveEmployeeRequest extends FormRequest
             'aadhaar_number' => ['required', 'string', new AadhaarNumber],
             'first_name' => ['required', 'string', 'max:100'], 'middle_name' => ['nullable', 'string', 'max:100'], 'last_name' => ['nullable', 'string', 'max:100'],
             'employee_type' => ['required', Rule::enum(EmployeeType::class)], 'email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:30'], 'alternate_phone' => ['nullable', 'string', 'max:30'], 'gender' => ['nullable', Rule::in(array_keys(Employee::GENDERS))],
+            'phone' => ['required', 'string', 'max:30'], 'alternate_phone' => ['nullable', 'string', 'max:30'], 'gender' => ['nullable', Rule::in(array_keys(Employee::GENDERS))],
             'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'before:joining_date'],
             'joining_date' => ['required', 'date_format:Y-m-d'], 'designation' => ['nullable', 'string', 'max:255'], 'department' => ['nullable', 'string', 'max:255'], 'address' => ['nullable', 'string', 'max:2000'],
             'photo' => RasterImageRules::rules(), 'school_id' => ['prohibited'], 'status' => ['prohibited'], 'photo_path' => ['prohibited'], 'id' => ['prohibited'], 'user_id' => ['prohibited'],

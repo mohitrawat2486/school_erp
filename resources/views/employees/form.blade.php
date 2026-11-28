@@ -51,10 +51,10 @@
         </div>
         <div class="employee-editor-column">
             <section class="student-form-card" aria-labelledby="employee-contact-heading">
-                <div class="student-card-heading"><span class="student-card-icon"><x-icon name="phone" /></span><div><h2 id="employee-contact-heading">Contact information <span class="student-optional">Optional</span></h2><p>Add the best ways to reach this employee.</p></div></div>
+                <div class="student-card-heading"><span class="student-card-icon"><x-icon name="phone" /></span><div><h2 id="employee-contact-heading">Contact information</h2><p>Add at least one phone number so the school can reach this employee.</p></div></div>
                 <div class="student-field-grid">
                     <div class="employee-field-wide"><x-student-form-field name="email" label="Email address" type="email" :value="$employee->email" autocomplete="email" /></div>
-                    <x-student-form-field name="phone" label="Phone number" type="tel" :value="$employee->phone" maxlength="30" autocomplete="tel" />
+                    <x-student-form-field name="phone" label="Phone number" type="tel" :value="$employee->phone" maxlength="30" autocomplete="tel" required />
                     <x-student-form-field name="alternate_phone" label="Alternate phone" type="tel" :value="$employee->alternate_phone" maxlength="30" />
                     <div class="student-field employee-field-wide">
                         <label for="address">Address</label>

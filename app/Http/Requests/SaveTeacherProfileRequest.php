@@ -21,7 +21,7 @@ class SaveTeacherProfileRequest extends FormRequest
 
     public function rules(): array
     {
-        $rules = ['qualification' => ['nullable', 'string', 'max:1000'], 'specialization' => ['nullable', 'string', 'max:255'], 'experience' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,99.99'], 'school_id' => ['prohibited'], 'status' => ['prohibited'], 'id' => ['prohibited'], 'user_id' => ['prohibited']];
+        $rules = ['qualification' => ['required', 'string', 'max:1000'], 'specialization' => ['nullable', 'string', 'max:255'], 'experience' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,99.99'], 'school_id' => ['prohibited'], 'status' => ['prohibited'], 'id' => ['prohibited'], 'user_id' => ['prohibited']];
         $rules['employee_id'] = $this->route('teacher_profile') ? ['prohibited'] : ['required', 'integer', Rule::exists('employees', 'id')->where('school_id', app(CurrentSchool::class)->id())->where('status', EmployeeStatus::Active->value), Rule::unique('teacher_profiles', 'employee_id')];
         $rules['photo'] = RasterImageRules::rules();
         $rules['photo_path'] = ['prohibited'];
