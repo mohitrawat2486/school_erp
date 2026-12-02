@@ -16,7 +16,7 @@ import './list-tables';
 import './class-teacher-setup';
 import './class-help';
 
-document.querySelectorAll('input[name="aadhaar_number"]').forEach((input) => {
+document.querySelectorAll('input[data-aadhaar-digits]').forEach((input) => {
     const digitsOnly = /^[0-9]{0,12}$/;
     let lastValid = digitsOnly.test(input.value) ? input.value : '';
     input.addEventListener('beforeinput', (event) => {

@@ -16,7 +16,7 @@
                 <x-student-form-field name="last_name" label="Last name" :value="$student->last_name" maxlength="100" autocomplete="section-student family-name" />
                 <x-student-form-field name="admission_number" label="Admission number" :value="$student->admission_number" maxlength="50" required hint="Use the unique number from your admission register." />
                 <x-student-form-field name="admission_date" label="Admission date" type="date" :value="$student->admission_date?->format('Y-m-d') ?? now()->toDateString()" required />
-                <x-student-form-field name="aadhaar_number" label="Aadhaar number" required :value="$student->aadhaar_number" maxlength="12" minlength="12" pattern="[0-9]{12}" inputmode="numeric" autocomplete="off" hint="Identification: enter the 12-digit number without spaces." />
+                <x-student-form-field name="aadhaar_number" label="Aadhaar number" required :value="$student->aadhaar_number" maxlength="12" minlength="12" pattern="[0-9]{12}" inputmode="numeric" autocomplete="off" data-aadhaar-digits hint="Identification: enter the 12-digit number without spaces." />
             </div>
             <details class="student-form-details" @if(old('middle_name') || old('date_of_birth') || old('gender') || old('blood_group') || $student->exists || $errors->hasAny(['middle_name', 'date_of_birth', 'gender', 'blood_group'])) open @endif>
                 <summary>More personal details <span>Middle name, date of birth and more</span></summary>

@@ -27,7 +27,7 @@
                         <div id="gender-feedback">@error('gender')<p class="student-field-error">{{ $message }}</p>@enderror</div>
                     </div>
                     <x-student-form-field name="date_of_birth" label="Date of birth" type="date" :value="$employee->date_of_birth?->format('Y-m-d')" :max="today()->toDateString()" autocomplete="bday" />
-                    <x-student-form-field name="aadhaar_number" label="Aadhaar number" required :value="$employee->aadhaar_number" maxlength="12" minlength="12" pattern="[0-9]{12}" inputmode="numeric" autocomplete="off" hint="Identification: enter the 12-digit number without spaces." />
+                    <x-student-form-field name="aadhaar_number" label="Aadhaar number" required :value="$employee->aadhaar_number" maxlength="12" minlength="12" pattern="[0-9]{12}" inputmode="numeric" autocomplete="off" data-aadhaar-digits hint="Identification: enter the 12-digit number without spaces." />
                 </div>
             </section>
             <section class="student-form-card" aria-labelledby="employee-employment-heading">

@@ -13,7 +13,7 @@ class AuthenticatedSessionController extends Controller
 {
     public function create(): View
     {
-        return view('auth.login');
+        return response()->view('auth.login')->header('Cache-Control', 'no-store, private');
     }
 
     public function store(LoginRequest $request): RedirectResponse
