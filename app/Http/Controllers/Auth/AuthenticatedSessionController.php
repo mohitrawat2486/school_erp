@@ -7,11 +7,11 @@ use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
+use Illuminate\Http\Response;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function create(): View
+    public function create(): Response
     {
         return response()->view('auth.login')->header('Cache-Control', 'no-store, private');
     }
