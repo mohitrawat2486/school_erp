@@ -88,6 +88,12 @@ class AssessmentPlanService
                 if (($round['start_date'] ?? null) && ($round['start_date'] < $year->start_date->format('Y-m-d') || $round['end_date'] > $year->end_date->format('Y-m-d'))) {
                     throw ValidationException::withMessages(['rounds.'.$code.'.start_date' => 'Assessment dates must fall within the selected academic year.']);
                 }
+                if ($code === 'ut2') {
+                    $componentTotal = array_sum(array_map(fn (string $field) => ResultMath::units($round[$field], 'rounds.ut2.'.$field, 5000), ['notebook_weight', 'oral_weight', 'written_weight']));
+                    if ($componentTotal !== ResultMath::units($round['weight'], 'rounds.ut2.weight', 30000)) {
+                        throw ValidationException::withMessages(['rounds.ut2.written_weight' => 'Unit Test II notebook, oral and written marks must add up to its 50-mark maximum.']);
+                    }
+                }
             }
             if ($weight !== ResultMath::units(config('assessment-plans.junior.maximum_total_marks'))) {
                 throw ValidationException::withMessages(['rounds' => 'The four assessment maximum marks must add up to 300.']);
@@ -102,7 +108,9 @@ class AssessmentPlanService
             foreach (array_keys(config('assessment-plans.junior.rounds')) as $position => $code) {
                 $round = $data['rounds'][$code];
                 $record->rounds()->make()->forceFill(['code' => $code, 'name' => trim($round['name']), 'position' => $position + 1,
-                    'weight' => ResultMath::decimal(ResultMath::units($round['weight'])), 'start_date' => $round['start_date'] ?? null, 'end_date' => $round['end_date'] ?? null])->save();
+                    'weight' => ResultMath::decimal(ResultMath::units($round['weight'])),
+                    'notebook_weight' => $round['notebook_weight'] ?? null, 'oral_weight' => $round['oral_weight'] ?? null, 'written_weight' => $round['written_weight'] ?? null,
+                    'start_date' => $round['start_date'] ?? null, 'end_date' => $round['end_date'] ?? null])->save();
             }
             $allocations = $curriculum->keyBy('id');
             foreach ($data['subjects'] as $index => $subject) {
@@ -134,7 +142,7 @@ class AssessmentPlanService
     public function snapshot(AssessmentPlan $plan): array
     {
         return $plan->only(['academic_year_id', 'class_id', 'grade_level', 'preset', 'status', 'version', 'notes']) + [
-            'rounds' => $plan->rounds->map->only(['code', 'name', 'weight', 'start_date', 'end_date'])->all(),
+            'rounds' => $plan->rounds->map->only(['code', 'name', 'weight', 'notebook_weight', 'oral_weight', 'written_weight', 'start_date', 'end_date'])->all(),
             'subjects' => $plan->subjects->map->only(['class_subject_id', 'subject_name', ...array_keys(config('assessment-plans.subject_fields'))])->all(),
         ];
     }

@@ -36,6 +36,11 @@ class AssessmentPlanGenerationService
         if ($plan->rounds->count() !== 4 || $plan->rounds->sum(fn ($r) => ResultMath::units($r->weight)) !== ResultMath::units(config('assessment-plans.junior.maximum_total_marks'))) {
             $issues[] = 'The plan needs four rounds with maximum marks totalling 300.';
         }
+        $unitTestTwo = $plan->rounds->firstWhere('code', 'ut2');
+        if (! $unitTestTwo || $unitTestTwo->notebook_weight === null || $unitTestTwo->oral_weight === null || $unitTestTwo->written_weight === null
+            || ResultMath::units($unitTestTwo->notebook_weight ?? '0') + ResultMath::units($unitTestTwo->oral_weight ?? '0') + ResultMath::units($unitTestTwo->written_weight ?? '0') !== ResultMath::units($unitTestTwo->weight)) {
+            $issues[] = 'Unit Test II notebook, oral and written marks must add up to its maximum. Edit and save the plan.';
+        }
         foreach ($plan->rounds as $round) {
             if (! $round->start_date || ! $round->end_date || $round->start_date->lt($plan->academicYear->start_date) || $round->end_date->gt($plan->academicYear->end_date) || $round->end_date->lt($round->start_date)) {
                 $issues[] = $round->name.': set start and end dates within the academic year.';
@@ -148,6 +153,7 @@ class AssessmentPlanGenerationService
                 throw ValidationException::withMessages(['mappings.'.$round->code.'.exam_id' => $round->name.': an exam with this name already exists for the class and term. Link it explicitly if it matches, or rename this draft round.']);
             }
             $rows[] = ['code' => $round->code, 'name' => $round->name, 'weight' => $round->weight,
+                'components' => $round->code === 'ut2' ? ['notebook' => $round->notebook_weight, 'oral' => $round->oral_weight, 'written' => $round->written_weight] : null,
                 'start_date' => $round->start_date->format('Y-m-d'), 'end_date' => $round->end_date->format('Y-m-d'),
                 'term_id' => $term?->id, 'term_name' => $term?->name ?? $round->name,
                 'exam_id' => $exam?->id, 'exam_name' => $exam?->name ?? $round->name, 'subjects' => $settings];

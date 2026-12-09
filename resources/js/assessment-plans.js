@@ -27,8 +27,23 @@ if (editor) {
         total.textContent = `Maximum marks total: ${(cents / 100).toFixed(2)} / 300`;
         total.classList.toggle('is-invalid', cents !== 30000);
     };
-    form.addEventListener('input', (event) => { if (event.target.matches('[data-assessment-weight]')) weightTotal(); });
+    const componentTotal = () => {
+        const weight = Number(form.querySelector('#round-ut2-weight')?.value || 0);
+        const inputs = [...form.querySelectorAll('[data-assessment-component]')];
+        const sum = inputs.reduce((total, input) => total + Math.round(Number(input.value || 0) * 100), 0);
+        const expected = Math.round(weight * 100);
+        const status = editor.querySelector('[data-assessment-component-total]');
+        if (!status) return;
+        status.textContent = `Components total ${(sum / 100).toFixed(2)} / ${weight}`;
+        status.classList.toggle('is-invalid', sum !== expected);
+        inputs.forEach((input) => input.setCustomValidity(sum !== expected ? `Notebook, oral and written marks must total ${weight}.` : ''));
+    };
+    form.addEventListener('input', (event) => {
+        if (event.target.matches('[data-assessment-weight]')) weightTotal();
+        if (event.target.matches('[data-assessment-weight], [data-assessment-component]')) componentTotal();
+    });
     weightTotal();
+    componentTotal();
     const renderSubjects = (subjects) => {
         body.replaceChildren();
         subjects.forEach((row, index) => {

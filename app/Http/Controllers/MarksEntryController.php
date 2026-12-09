@@ -87,7 +87,7 @@ class MarksEntryController extends Controller
             try { $access->authorize($request->user(), $option, $section->id); return true; }
             catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) { if ($exception->getStatusCode() !== 403) throw $exception; return false; }
         })->values() : collect();
-        $subject = $subjects->firstWhere('id', (int) ($filters['exam_subject_id'] ?? 0));
+        $subject = $subjects->firstWhere('id', (int) ($filters['exam_subject_id'] ?? 0)) ?? $subjects->first();
         $requestedSubjectId = $section ? $subject?->id : $subjectOptions->firstWhere('id', (int) ($filters['exam_subject_id'] ?? 0))?->id;
         $roster = collect();
         $marks = collect();

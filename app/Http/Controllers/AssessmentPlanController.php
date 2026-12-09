@@ -112,7 +112,9 @@ class AssessmentPlanController extends Controller
         $rounds = [];
         foreach (config('assessment-plans.junior.rounds') as $code => $default) {
             $saved = $plan->exists ? $plan->rounds->firstWhere('code', $code) : null;
-            $round = $saved ? ['name' => $saved->name, 'weight' => $saved->weight, 'start_date' => $saved->start_date?->format('Y-m-d'), 'end_date' => $saved->end_date?->format('Y-m-d')] : $default + ['start_date' => null, 'end_date' => null];
+            $round = $saved ? ['name' => $saved->name, 'weight' => $saved->weight, 'start_date' => $saved->start_date?->format('Y-m-d'), 'end_date' => $saved->end_date?->format('Y-m-d')]
+                + collect(['notebook_weight', 'oral_weight', 'written_weight'])->mapWithKeys(fn ($field) => [$field => $saved->$field ?? ($default[$field] ?? null)])->all()
+                : $default + ['start_date' => null, 'end_date' => null];
             foreach ($round as $field => $value) {
                 $old = $request->old('rounds.'.$code.'.'.$field, $value);
                 $round[$field] = is_scalar($old) || $old === null ? $old : '';

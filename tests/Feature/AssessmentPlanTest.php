@@ -87,8 +87,8 @@ class AssessmentPlanTest extends TestCase
         $plan = app(AssessmentPlanService::class)->save($c['admin'], null, $this->payload($c));
         $this->actingAs($c['admin'])->post('/examinations/assessment-plans', $this->payload($c))->assertSessionHasErrors('class_id');
         $data = $this->payload($c, $plan);
-        $data['rounds']['ut1']['weight'] = '10.01';
-        $data['rounds']['half_yearly']['weight'] = '29.99';
+        $data['rounds']['ut1']['weight'] = '50.01';
+        $data['rounds']['half_yearly']['weight'] = '99.99';
         $data['notes'] = 'Updated review';
         $this->put(route('assessment-plans.update', $plan), $data)->assertRedirect(route('assessment-plans.show', $plan));
         $this->assertDatabaseHas('assessment_plans', ['id' => $plan->id, 'version' => 2, 'notes' => 'Updated review']);

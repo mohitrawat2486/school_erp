@@ -24,9 +24,13 @@ final class AssessmentPlanRules
             $rules[$field] = ['prohibited'];
         }
         foreach (config('assessment-plans.junior.rounds') as $code => $round) {
-            $rules['rounds.'.$code] = ['required', 'array:name,weight,start_date,end_date'];
+            $components = $code === 'ut2' ? ['notebook_weight', 'oral_weight', 'written_weight'] : [];
+            $rules['rounds.'.$code] = ['required', 'array:'.implode(',', ['name', 'weight', 'start_date', 'end_date', ...$components])];
             $rules['rounds.'.$code.'.name'] = ['required', 'string', 'max:100'];
             $rules['rounds.'.$code.'.weight'] = ['required', 'numeric', 'decimal:0,2', 'between:0,300'];
+            foreach ($components as $component) {
+                $rules['rounds.'.$code.'.'.$component] = ['required', 'numeric', 'decimal:0,2', 'between:0,50'];
+            }
             $rules['rounds.'.$code.'.start_date'] = ['nullable', 'required_with:rounds.'.$code.'.end_date', 'date_format:Y-m-d'];
             $rules['rounds.'.$code.'.end_date'] = ['nullable', 'required_with:rounds.'.$code.'.start_date', 'date_format:Y-m-d', 'after_or_equal:rounds.'.$code.'.start_date'];
         }

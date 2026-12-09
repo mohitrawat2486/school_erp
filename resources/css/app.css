@@ -975,6 +975,13 @@ html.student-modal-open { overflow: hidden; }
 .assessment-round legend, .assessment-round h3 { padding-inline: .25rem; color: #334155; font-size: .8125rem; font-weight: 700; }
 .assessment-round p, .assessment-round > span { color: #64748b; font-size: .75rem; line-height: 1.7; }
 .assessment-round-weight { color: #8b2f24; font-size: 1.5rem; line-height: 1.2; }
+.assessment-round-components { display: grid; gap: .5rem; padding: .75rem; border: 1px solid #eadbd7; border-radius: .625rem; background: #fff8f5; }
+.assessment-round-components > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; margin: 0; color: #63392f; font-size: .75rem; font-weight: 700; }
+.assessment-round-component-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5rem; }
+.assessment-round-component-grid .student-field { min-width: 0; }
+.assessment-round-component-grid label { font-size: .7rem; }
+.assessment-round-component-grid input { width: 100%; min-width: 0; }
+.assessment-round-components [data-assessment-component-total].is-invalid { color: #b42318; }
 .assessment-matrix { width: 100%; overflow: auto; border: 1px solid #e2e8f0; border-radius: .75rem; }
 .assessment-matrix table { width: 100%; min-width: 62rem; border-collapse: collapse; text-align: left; }
 .assessment-matrix th, .assessment-matrix td { padding: .75rem; border-bottom: 1px solid #edf1f5; color: #475569; font-size: .75rem; }
