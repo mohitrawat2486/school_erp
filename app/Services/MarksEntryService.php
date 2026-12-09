@@ -36,10 +36,10 @@ class MarksEntryService
         return StudentEnrollment::with('student')->where('academic_year_id', $subject->academic_year_id)->where('class_id', $subject->class_id)->where('section_id', $section->id)->where('status', 'ACTIVE')->whereHas('student', fn ($q) => $q->where('status', 'ACTIVE'));
     }
 
-    public function save(User $actor, ExamSubject $subject, Section $section, array $data): void
+    public function save(User $actor, ExamSubject $subject, Section $section, array $data, int $maxRows = 20): void
     {
         abort_unless((int) $subject->school_id === app(CurrentSchool::class)->id() && (int) $section->school_id === app(CurrentSchool::class)->id(), 403);
-        Validator::make($data, ['action' => 'required|in:draft,submit', 'rows' => 'required|array|min:1|max:20', 'rows.*' => 'array:enrollment_id,version,theory_marks,practical_marks,is_absent,remarks', 'rows.*.enrollment_id' => 'required|integer|distinct|min:1', 'rows.*.version' => 'required|integer|min:0', 'rows.*.is_absent' => 'required|boolean', 'rows.*.remarks' => 'nullable|string|max:500', 'rows.*.theory_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99', 'rows.*.practical_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99'])->validate();
+        Validator::make($data, ['action' => 'required|in:draft,submit', 'rows' => 'required|array|min:1|max:'.$maxRows, 'rows.*' => 'array:enrollment_id,version,theory_marks,practical_marks,is_absent,remarks', 'rows.*.enrollment_id' => 'required|integer|distinct|min:1', 'rows.*.version' => 'required|integer|min:0', 'rows.*.is_absent' => 'required|boolean', 'rows.*.remarks' => 'nullable|string|max:500', 'rows.*.theory_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99', 'rows.*.practical_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99'])->validate();
         DB::transaction(function () use ($actor, $subject, $section, $data) {
             School::whereKey(app(CurrentSchool::class)->id())->lockForUpdate()->firstOrFail();
             $actor = $actor->fresh();

@@ -15,6 +15,7 @@ import './subject-class-setup';
 import './list-tables';
 import './class-teacher-setup';
 import './class-help';
+import './marks-workspace';
 
 document.querySelectorAll('input[data-aadhaar-digits]').forEach((input) => {
     const digitsOnly = /^[0-9]{0,12}$/;

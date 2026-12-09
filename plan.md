@@ -1622,3 +1622,85 @@ Return:
 Then STOP.
 
 
+
+---
+
+# Marks Entry Workspace — Analysis and Incremental Plan
+
+## Existing implementation analysis
+
+### Current user flow
+
+The existing flow starts from a list of exam subjects. A teacher opens one subject, chooses a section, and enters marks in a roster that is paginated at 20 students. A separate exam subject page and POST are used for each subject. The list and page have useful legacy admin filters, but teachers repeat context selection and page navigation.
+
+### What works and should be reused
+
+- `AcademicYear`, `SchoolClass`, `Section`, `Exam`, `ExamTerm`, `ExamSubject`, `StudentEnrollment`, and `StudentMark` already model the academic context and marks workflow.
+- `AssessmentPlan` and `AssessmentPlanExam` configure named rounds per class and generate/link one exam per round. Assessment names therefore come from records.
+- `MarksAccess` scopes exams, subjects, and sections to effective teacher assignments; elevated review roles have appropriately scoped access.
+- `MarksEntryService` validates component maxima, incomplete submissions, absence, stale versions, writable exam state, school/section/enrollment scope, and records audit events in a transaction. It recalculates totals on the server.
+- Marks move through DRAFT, SUBMITTED, VERIFIED, and LOCKED workflow states. Existing result calculation requires locked marks.
+
+### Current UX friction and model limits
+
+- The route begins with an exam-subject directory rather than the teacher’s class and section context.
+- Teachers select subjects one at a time through page navigation; class, section, and assessment context is repeated.
+- The old roster page saves at most 20 students per request.
+- The current schema supports exactly two numeric components (`theory_marks` and `practical_marks`) per subject mark. It cannot represent three or more independently configured components such as notebook, oral, and written.
+- `is_absent` distinguishes absence from numeric zero, but there is no persisted NOT_EVALUATED state. Existing result calculations need an agreed policy before that state can be added safely.
+- `StudentMark.remarks` already supports an optional per-subject student remark.
+- Existing `GradingScheme` and `GradeRule` are for numeric result grades; there is no configurable non-academic category or student category-grade model.
+- Attendance is outside this feature and must stay separate.
+
+## Proposed teacher workflow
+
+1. Choose Academic Year.
+2. Choose Class.
+3. Choose Section.
+4. Choose Assessment (an existing exam/round for the selected class and year).
+5. Choose Subject from assignment-scoped subject tabs.
+6. Enter one subject’s student roster using keyboard-first numeric fields, a separate absence control, preview totals, and optional compact remarks.
+7. Save drafts or submit completed marks in one bulk request for the section roster.
+
+Selectors retain valid context and clear dependent values when an upstream selection changes. Unsaved values are protected by a minimal leave confirmation. All choices and writes remain server-authorized.
+
+## API and data approach
+
+- Reuse the existing school-scoped models and `MarksAccess` / `MarksEntryService`; no duplicate assessment, enrollment, or mark entities are needed for this first increment.
+- Add a workspace GET endpoint for the dependent context selectors and roster; add a dedicated workspace bulk-save POST endpoint.
+- Keep the legacy subject-entry GET/POST routes available. Preserve their 20-row request limit; the workspace endpoint may accept a larger, bounded whole-section batch.
+- Keep totals as a client-side convenience only. `MarksEntryService` remains authoritative for maximums, totals, permission, concurrency, audit, and submission.
+- Do not add attendance fields, routes, tabs, or APIs.
+
+## Incremental implementation status
+
+### Increment 1 — Teacher marks workspace
+
+- [x] Add dependent year, class, section, assessment selectors constrained by effective teacher assignment.
+- [x] Show authorized subjects as horizontal tabs and one student roster at a time.
+- [x] Add keyboard Enter/down and arrow-key movement between students.
+- [x] Add client-side mark format/maximum feedback and component total preview.
+- [x] Bulk save the roster through the existing transactional marks service; preserve the legacy route’s 20-row limit.
+- [x] Keep optional per-student remarks collapsed by default and protect unsaved edits.
+- [x] Keep absence separate from zero and keep attendance out of scope.
+
+### Increment 2 — Data-model extension before advanced assessment states
+
+Before representing arbitrary assessment components, introduce an audited, school-scoped component definition and per-component student mark storage, and update result calculation and immutable report snapshots while preserving legacy theory/practical records. Design a backward-compatible migration and compatibility mapping before implementation.
+
+Before supporting `NOT_EVALUATED`, define how it affects submission completeness, verification, result calculation, and report-card presentation. Do not convert it to zero or silently reuse absence.
+
+### Increment 3 — Configurable grading and remarks
+
+Add school-configurable non-academic grading categories and student-category grades using a separate workflow and bulk API. Reuse configured grade values only if their meaning and scope fit the category workflow; numeric result `GradeRule` records are not automatically equivalent. Keep the grading UI separate from numeric marks entry. Continue to exclude attendance.
+
+### Migration and compatibility risks
+
+- Additional component tables must coexist with historical marks and published result snapshots; result calculation must produce identical outcomes for old theory/practical data.
+- Existing submitted/verified/locked records are immutable workflow history and cannot be rewritten during migration without an explicit archival strategy.
+- New category grades and NOT_EVALUATED state must never alter existing result calculation unless a deliberate, reviewed policy says how.
+- Bounded whole-section POST size must be compatible with server request limits; cap the supported roster and retain optimistic version checks.
+
+### Verification
+
+The implementation is checked with PHP syntax, route registration, Blade compilation, frontend production asset build, and whitespace checks. The automated test suite has not been run for this increment.

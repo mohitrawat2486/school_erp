@@ -102,7 +102,36 @@ Keep semantic color paired with text or an icon; color alone must not communicat
 - Use a single column on small screens. Use two columns only when fields are short and related. Preserve sensible maximum widths for forms; lists can use the full workspace width.
 - Keep dialogs bounded to the viewport, with a clear title, scrollable content, explicit close/cancel action, and keyboard focus handling.
 
+### Consolidated marks sheet
+
+- Arrange a selected exam's section roster in rows and authorized subjects in grouped columns. Keep component maxima in the column labels and the student identity column visible while scrolling horizontally.
+- Use the existing exam/subject/student mark records and server-side authorization, version checks, audit trail, and draft/submit workflow. Save applies to the visible roster page.
+- Show totals as a convenience preview only; server validation remains authoritative. Preserve explicit absence and read-only workflow states.
+- Keep assessment rounds as separate exams until cross-round calculations, teacher access, and submission/review behavior are explicitly defined.
+
+### Dashboard
+
+- Use a full-width, quiet welcome hero with the school’s maroon identity, current academic year, and short operational summary.
+- Follow with permission-filtered metric tiles, a concise needs-attention list, then quick actions. Keep custom roles useful by composing only the modules they can access.
+- Metric cards and action links need clear focus states and must retain server-side permission checks. Pair status color with a label or icon.
+- Keep the dashboard responsive: four metric columns on wide screens, two on mobile, and stack attention/actions panels below tablet widths.
+
 ## Responsive behavior
+
+### Marks entry workspace
+
+- Use dependent academic year, class, section, and assessment selectors, then show authorized subjects as scrollable tabs. Keep one subject and its roster visible at a time.
+- Use a student-first register with component maximums in column labels, keyboard navigation down the roster, immediate client feedback, and a persistent bulk save action.
+- Save through the existing marks service so authorization, version checks, server-side total calculation, audit, and submission rules remain authoritative.
+- The current marks schema represents written/theory and practical as fixed fields. Do not imply arbitrary components or non-numeric evaluation states until their storage and result calculation behavior are defined.
+- Attendance stays outside this workspace.
+
+### Dashboard
+
+- Use a full-width, quiet welcome hero with the school’s maroon identity, current academic year, and short operational summary.
+- Follow with permission-filtered metric tiles, a concise needs-attention list, then quick actions. Keep custom roles useful by composing only the modules they can access.
+- Metric cards and action links need clear focus states and must retain server-side permission checks. Pair status color with a label or icon.
+- Keep the dashboard responsive: four metric columns on wide screens, two on mobile, and stack attention/actions panels below tablet widths.
 
 - Primary breakpoints are Tailwind `sm` (640px) and `lg` (1024px); shared app-shell behavior changes at those widths.
 - At narrow widths, stack form fields, action buttons, and card content. Avoid horizontal page overflow; tables may use their established horizontal scrolling container.

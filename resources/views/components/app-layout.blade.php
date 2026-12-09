@@ -65,7 +65,7 @@
                     <x-sidebar-link :href="route('marks-review.index')" icon="shield" label="Marks Verification" :active="request()->routeIs('marks-review.*')" />
                 @endcan
                 @can('marks.view')
-                    <x-sidebar-link :href="route('marks.index')" icon="assignment" label="Marks Entry" :active="request()->routeIs('marks.*')" />
+                    <x-sidebar-link :href="route('marks.workspace')" icon="assignment" label="Marks Entry" :active="request()->routeIs('marks.*')" />
                 @endcan
                 @can('result.view')
                     <p class="sidebar-group-label">Results</p>

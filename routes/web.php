@@ -5,6 +5,7 @@ use App\Http\Controllers\AssessmentPlanController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\ClassResultController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ClassSubjectController;
 use App\Http\Controllers\ClassTeacherPickerController;
 use App\Http\Controllers\EmployeeAccountController;
@@ -121,6 +122,8 @@ Route::middleware('auth')->group(function () {
         Route::prefix('examinations/marks')->middleware('can:marks.view')->group(function () {
             Route::get('/', [MarksEntryController::class, 'index'])->name('marks.index');
             Route::get('/select', [MarksEntryController::class, 'select'])->name('marks.select');
+            Route::get('/workspace', [MarksEntryController::class, 'workspace'])->name('marks.workspace');
+            Route::post('/workspace/{exam_subject}', [MarksEntryController::class, 'saveWorkspace'])->name('marks.workspace.store');
             Route::get('/{exam_subject}', [MarksEntryController::class, 'show'])->name('marks.show');
             Route::post('/{exam_subject}', [MarksEntryController::class, 'store'])->name('marks.store');
         });
@@ -237,7 +240,7 @@ Route::middleware('auth')->group(function () {
         });
         Route::get('administration/users/{managed_user}/employee', [EmployeeAccountController::class, 'index'])->middleware('can:rbac.view')->name('admin.users.employee');
         Route::put('administration/users/{managed_user}/employee', [EmployeeAccountController::class, 'update'])->middleware('can:rbac.view')->name('admin.users.employee.update');
-        Route::view('/dashboard', 'dashboard')->name('dashboard');
+        Route::get('/dashboard', DashboardController::class)->name('dashboard');
         Route::get('/administration/audit-logs', [AuditLogController::class, 'index'])->middleware('can:audit.view')->name('audit.index');
         Route::get('/administration/audit-logs/{auditLog}', [AuditLogController::class, 'show'])->middleware('can:audit.view')->name('audit.show');
     });

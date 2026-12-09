@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
+use App\Models\SchoolClass;
 use App\Models\Exam;
 use App\Models\ExamSubject;
+use App\Models\StudentEnrollment;
 use App\Models\Section;
 use App\Models\Subject;
 use App\Enums\ExamStatus;
@@ -63,6 +65,43 @@ class MarksEntryController extends Controller
         ]);
     }
 
+    public function workspace(Request $request, MarksAccess $access, MarksEntryService $service)
+    {
+        $filters = $request->validate(['academic_year_id' => 'nullable|integer|min:1', 'class_id' => 'nullable|integer|min:1', 'section_id' => 'nullable|integer|min:1', 'exam_id' => 'nullable|integer|min:1', 'exam_subject_id' => 'nullable|integer|min:1']);
+        $available = $access->subjects($request->user());
+        $years = AcademicYear::whereIn('id', (clone $available)->select('academic_year_id'))->orderByDesc('start_date')->get();
+        $year = $years->firstWhere('id', (int) ($filters['academic_year_id'] ?? 0)) ?? $years->firstWhere('is_current', true);
+        $classes = $year ? SchoolClass::whereIn('id', (clone $available)->where('academic_year_id', $year->id)->select('class_id'))->orderBy('sort_order')->get() : collect();
+        $class = $classes->firstWhere('id', (int) ($filters['class_id'] ?? 0));
+        $classSubjects = $class ? (clone $available)->where('academic_year_id', $year->id)->where('class_id', $class->id) : null;
+        $assessments = $classSubjects ? Exam::with('examTerm')->whereIn('id', (clone $classSubjects)->select('exam_id'))->orderBy('start_date')->get() : collect();
+        $exam = $assessments->firstWhere('id', (int) ($filters['exam_id'] ?? 0));
+        $subjectOptions = $exam ? (clone $available)->with('subject')->where('exam_id', $exam->id)->orderBy('subject_id')->get() : collect();
+        $sectionIds = collect();
+        if ($classSubjects) {
+            foreach ((clone $classSubjects)->with('exam.academicYear', 'exam.schoolClass', 'subject')->get() as $option) $sectionIds = $sectionIds->merge($access->sections($request->user(), $option)->pluck('id'));
+        }
+        $sections = $class ? Section::where('class_id', $class->id)->whereIn('id', $sectionIds->unique())->orderBy('name')->get() : collect();
+        $section = $sections->firstWhere('id', (int) ($filters['section_id'] ?? 0));
+        $subjects = $section ? $subjectOptions->filter(function ($option) use ($access, $request, $section) {
+            try { $access->authorize($request->user(), $option, $section->id); return true; }
+            catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) { if ($exception->getStatusCode() !== 403) throw $exception; return false; }
+        })->values() : collect();
+        $subject = $subjects->firstWhere('id', (int) ($filters['exam_subject_id'] ?? 0));
+        $requestedSubjectId = $section ? $subject?->id : $subjectOptions->firstWhere('id', (int) ($filters['exam_subject_id'] ?? 0))?->id;
+        $roster = collect();
+        $marks = collect();
+        if ($subject && $section) {
+            $access->authorize($request->user(), $subject, $section->id);
+            $roster = $service->roster($subject, $section)->orderBy('roll_number')->get();
+            $marks = StudentMark::where('exam_subject_id', $subject->id)->whereIn('enrollment_id', $roster->pluck('id'))->get()->keyBy('enrollment_id');
+        }
+        $selectedState = $exam?->status->value;
+        $writable = $subject && $service->writable($subject) && $request->user()->can('marks.enter');
+
+        return view('marks.workspace', compact('years', 'year', 'classes', 'class', 'sections', 'section', 'assessments', 'exam', 'subjects', 'subject', 'requestedSubjectId', 'roster', 'marks', 'writable', 'selectedState'));
+    }
+
     public function show(Request $request, ExamSubject $exam_subject, MarksAccess $access, MarksEntryService $service)
     {
         $access->authorize($request->user(), $exam_subject);
@@ -88,5 +127,14 @@ class MarksEntryController extends Controller
         $service->save($request->user(), $exam_subject, $section, $data);
 
         return back()->with('status', $data['action'] === 'submit' ? 'Selected rows submitted. Submitted marks are read-only.' : 'Draft marks saved.');
+    }
+
+    public function saveWorkspace(Request $request, ExamSubject $exam_subject, MarksEntryService $service)
+    {
+        $data = $request->validate(['section_id' => 'required|integer|min:1', 'action' => 'required|in:draft,submit', 'rows' => 'required|array|min:1|max:100']);
+        $section = Section::findOrFail($data['section_id']);
+        $service->save($request->user(), $exam_subject, $section, $data, 100);
+
+        return back()->with('status', $data['action'] === 'submit' ? 'Marks submitted for this subject and section.' : 'Marks draft saved for this subject and section.');
     }
 }
