@@ -69,7 +69,7 @@ class AssessmentPlanTest extends TestCase
         $this->assertSame(1, $plan->grade_level);
         $this->assertSame('JUNIOR_1_8', $plan->preset);
         $this->assertSame('DRAFT', $plan->status);
-        $this->assertSame(['10.00', '30.00', '10.00', '50.00'], $plan->rounds->pluck('weight')->all());
+        $this->assertSame(['50.00', '100.00', '50.00', '100.00'], $plan->rounds->pluck('weight')->all());
         $this->assertSame(3, $plan->subjects->count());
         $this->assertNull($plan->subjects->firstWhere('subject_name', 'Drawing')->passing_marks);
         $this->assertSame('80.00', $plan->subjects->firstWhere('subject_name', 'English')->final_theory_max_marks);

@@ -33,8 +33,8 @@ class AssessmentPlanGenerationService
         if (app(AssessmentPlanService::class)->review($plan)['curriculum_changed']) {
             $issues[] = 'The class subjects have changed. Edit and save the plan before creating exams.';
         }
-        if ($plan->rounds->count() !== 4 || $plan->rounds->sum(fn ($r) => ResultMath::units($r->weight)) !== 10000) {
-            $issues[] = 'The plan needs four rounds with theory weights totalling 100%.';
+        if ($plan->rounds->count() !== 4 || $plan->rounds->sum(fn ($r) => ResultMath::units($r->weight)) !== ResultMath::units(config('assessment-plans.junior.maximum_total_marks'))) {
+            $issues[] = 'The plan needs four rounds with maximum marks totalling 300.';
         }
         foreach ($plan->rounds as $round) {
             if (! $round->start_date || ! $round->end_date || $round->start_date->lt($plan->academicYear->start_date) || $round->end_date->gt($plan->academicYear->end_date) || $round->end_date->lt($round->start_date)) {

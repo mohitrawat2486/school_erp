@@ -5,12 +5,13 @@ return [
         'code' => 'JUNIOR_1_8',
         'name' => 'Classes 1–8 assessment',
         'rounds' => [
-            'ut1' => ['name' => 'Unit Test I', 'weight' => '10.00'],
-            'half_yearly' => ['name' => 'Half Yearly', 'weight' => '30.00'],
-            'ut2' => ['name' => 'Unit Test II', 'weight' => '10.00'],
-            'session_ending' => ['name' => 'Session Ending', 'weight' => '50.00'],
+            'ut1' => ['name' => 'Unit Test I', 'weight' => '50.00'],
+            'half_yearly' => ['name' => 'Half Yearly', 'weight' => '100.00'],
+            'ut2' => ['name' => 'Unit Test II', 'weight' => '50.00'],
+            'session_ending' => ['name' => 'Final Exam', 'weight' => '100.00'],
         ],
-        'unit_test_maximum' => '40.00',
+        'unit_test_maximum' => '50.00',
+        'maximum_total_marks' => '300.00',
     ],
     'subject_fields' => [
         'ut1_max_marks' => 'Unit Test I',

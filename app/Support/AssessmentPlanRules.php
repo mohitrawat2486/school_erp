@@ -26,7 +26,7 @@ final class AssessmentPlanRules
         foreach (config('assessment-plans.junior.rounds') as $code => $round) {
             $rules['rounds.'.$code] = ['required', 'array:name,weight,start_date,end_date'];
             $rules['rounds.'.$code.'.name'] = ['required', 'string', 'max:100'];
-            $rules['rounds.'.$code.'.weight'] = ['required', 'numeric', 'decimal:0,2', 'between:0,100'];
+            $rules['rounds.'.$code.'.weight'] = ['required', 'numeric', 'decimal:0,2', 'between:0,300'];
             $rules['rounds.'.$code.'.start_date'] = ['nullable', 'required_with:rounds.'.$code.'.end_date', 'date_format:Y-m-d'];
             $rules['rounds.'.$code.'.end_date'] = ['nullable', 'required_with:rounds.'.$code.'.start_date', 'date_format:Y-m-d', 'after_or_equal:rounds.'.$code.'.start_date'];
         }

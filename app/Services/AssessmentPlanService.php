@@ -79,7 +79,7 @@ class AssessmentPlanService
             $weight = 0;
             $names = [];
             foreach ($data['rounds'] as $code => $round) {
-                $weight += ResultMath::units($round['weight'], 'rounds.'.$code.'.weight', 10000);
+                $weight += ResultMath::units($round['weight'], 'rounds.'.$code.'.weight', 30000);
                 $name = mb_strtolower(trim($round['name']));
                 if ($name === '' || in_array($name, $names, true)) {
                     throw ValidationException::withMessages(['rounds.'.$code.'.name' => 'Use a distinct name for each assessment round.']);
@@ -89,8 +89,8 @@ class AssessmentPlanService
                     throw ValidationException::withMessages(['rounds.'.$code.'.start_date' => 'Assessment dates must fall within the selected academic year.']);
                 }
             }
-            if ($weight !== 10000) {
-                throw ValidationException::withMessages(['rounds' => 'The four theory weights must add up to 100%.']);
+            if ($weight !== ResultMath::units(config('assessment-plans.junior.maximum_total_marks'))) {
+                throw ValidationException::withMessages(['rounds' => 'The four assessment maximum marks must add up to 300.']);
             }
             $old = $plan ? $this->snapshot($record->load(['rounds', 'subjects'])) : [];
             $record->forceFill(['academic_year_id' => $year->id, 'class_id' => $class->id,

@@ -24,8 +24,8 @@ if (editor) {
     const weightTotal = () => {
         const cents = [...form.querySelectorAll('[data-assessment-weight]')].reduce((sum, input) => sum + Math.round(Number(input.value || 0) * 100), 0);
         const total = editor.querySelector('[data-assessment-weight-total]');
-        total.textContent = `Total theory weight: ${(cents / 100).toFixed(2)}%`;
-        total.classList.toggle('is-invalid', cents !== 10000);
+        total.textContent = `Maximum marks total: ${(cents / 100).toFixed(2)} / 300`;
+        total.classList.toggle('is-invalid', cents !== 30000);
     };
     form.addEventListener('input', (event) => { if (event.target.matches('[data-assessment-weight]')) weightTotal(); });
     weightTotal();
