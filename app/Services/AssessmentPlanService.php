@@ -106,14 +106,21 @@ class AssessmentPlanService
             }
             $allocations = $curriculum->keyBy('id');
             foreach ($data['subjects'] as $index => $subject) {
+                $allocation = $allocations[$subject['class_subject_id']];
                 $marks = [];
                 foreach (array_keys(config('assessment-plans.subject_fields')) as $field) {
                     $marks[$field] = isset($subject[$field]) ? ResultMath::decimal(ResultMath::units($subject[$field], 'subjects.'.$index.'.'.$field, 999999)) : null;
                 }
+                $theoryTotal = array_sum(array_map(
+                    fn (string $field) => ResultMath::units($marks[$field] ?? '0'),
+                    ['ut1_max_marks', 'half_yearly_max_marks', 'ut2_max_marks', 'session_theory_max_marks'],
+                ));
+                if ($theoryTotal > ResultMath::units(config('assessment-plans.maximum_total_theory_marks'))) {
+                    throw ValidationException::withMessages(['subjects.'.$index.'.session_theory_max_marks' => $allocation->subject->name.': theory maximum marks across all four rounds cannot exceed '.config('assessment-plans.maximum_total_theory_marks').'.']);
+                }
                 if ($marks['passing_marks'] !== null && ($marks['final_theory_max_marks'] === null || ResultMath::units($marks['passing_marks']) > ResultMath::units($marks['final_theory_max_marks']) + ResultMath::units($marks['session_practical_max_marks'] ?? '0'))) {
                     throw ValidationException::withMessages(['subjects.'.$index.'.passing_marks' => 'Set final maximum marks first and keep the pass mark within that total.']);
                 }
-                $allocation = $allocations[$subject['class_subject_id']];
                 $record->subjects()->make()->forceFill($marks + ['academic_year_id' => $year->id, 'class_id' => $class->id,
                     'class_subject_id' => $allocation->id, 'subject_id' => $allocation->subject_id, 'subject_name' => $allocation->subject->name])->save();
             }

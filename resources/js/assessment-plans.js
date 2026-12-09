@@ -16,6 +16,9 @@ if (editor) {
     const fields = JSON.parse(editor.dataset.fields);
     const save = editor.querySelector('[data-assessment-save]');
     const error = editor.querySelector('[data-assessment-error]');
+    const theoryFields = ['ut1_max_marks', 'half_yearly_max_marks', 'ut2_max_marks', 'session_theory_max_marks'];
+    const theoryLimitCents = Math.round(Number(editor.dataset.theoryLimit) * 100);
+    const theoryLimit = Number(editor.dataset.theoryLimit);
     let controller;
     let requestId = 0;
     const weightTotal = () => {
@@ -40,12 +43,28 @@ if (editor) {
                 input.min = ['session_practical_max_marks', 'passing_marks'].includes(field) ? '0' : '0.01'; input.placeholder = 'Pending'; input.value = row[field] ?? '';
                 td.append(input); tr.append(td);
             }
+            const totalCell = document.createElement('td'); totalCell.dataset.label = 'Total theory (max 300)';
+            const total = document.createElement('strong'); total.dataset.theoryTotal = ''; total.textContent = `0 / ${theoryLimit}`;
+            totalCell.append(total); tr.append(totalCell);
             body.append(tr);
         });
+        updateTheoryTotals();
         editor.querySelector('[data-assessment-subject-count]').textContent = `${subjects.length} subjects`;
         editor.querySelector('[data-assessment-no-subjects]').hidden = subjects.length !== 0;
         editor.querySelector('[data-assessment-matrix]').hidden = subjects.length === 0;
     };
+    const updateTheoryTotals = () => {
+        body.querySelectorAll('tr').forEach((row) => {
+            const inputs = theoryFields.map((field) => row.querySelector(`input[name$="[${field}]"]`)).filter(Boolean);
+            const cents = inputs.reduce((sum, input) => sum + Math.round(Number(input.value || 0) * 100), 0);
+            const total = row.querySelector('[data-theory-total]');
+            total.textContent = `${(cents / 100).toFixed(2).replace(/\.00$/, '')} / ${theoryLimit}`;
+            total.classList.toggle('is-invalid', cents > theoryLimitCents);
+            inputs.forEach((input) => input.setCustomValidity(cents > theoryLimitCents ? `Theory maximum marks across all four rounds cannot exceed ${theoryLimit}.` : ''));
+        });
+    };
+    form.addEventListener('input', (event) => { if (event.target.name?.startsWith('subjects[')) updateTheoryTotals(); });
+    updateTheoryTotals();
     if (scope) {
         const load = async () => {
             controller?.abort(); controller = new AbortController(); const current = ++requestId;

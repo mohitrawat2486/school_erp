@@ -21,4 +21,5 @@ return [
         'final_theory_max_marks' => 'Final theory maximum',
         'passing_marks' => 'Overall pass mark',
     ],
+    'maximum_total_theory_marks' => '300.00',
 ];
