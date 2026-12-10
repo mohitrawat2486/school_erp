@@ -6,6 +6,9 @@ use App\Models\Exam;
 use App\Models\School;
 use App\Models\StudentMark;
 use App\Models\User;
+use App\Models\ExamSubject;
+use App\Models\Section;
+use App\Models\StudentEnrollment;
 use App\Support\CurrentSchool;
 use App\Support\MarksConfiguration;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +18,49 @@ use Illuminate\Validation\ValidationException;
 
 class MarksVerificationService
 {
+    public function verifySection(User $actor, ExamSubject $subject, Section $section): void
+    {
+        abort_unless((int) $subject->school_id === app(CurrentSchool::class)->id(), 403);
+        DB::transaction(function () use ($actor, $subject, $section) {
+            School::whereKey(app(CurrentSchool::class)->id())->lockForUpdate()->firstOrFail();
+            $actor = $actor->fresh();
+            $exam = Exam::with(['academicYear', 'schoolClass', 'examTerm'])->whereKey($subject->exam_id)->lockForUpdate()->firstOrFail();
+            $subject = ExamSubject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
+            $subject->setRelation('exam', $exam);
+            $section = Section::whereKey($section->id)->lockForUpdate()->firstOrFail();
+            abort_unless($actor && $actor->can('marks.view') && $actor->can('marks.verify'), 403);
+            abort_unless(app(MarksAccess::class)->elevated($actor) || app(MarksAccess::class)->canVerifySection($actor, $subject, $section), 403);
+            if (! in_array($exam->status->value, ['OPEN', 'MARKS_ENTRY'], true) || $exam->academicYear->status->value !== 'ACTIVE'
+                || ! app(MarksEntryService::class)->writable($subject) || ! $section->isEligible() || (int) $section->class_id !== (int) $subject->class_id) {
+                throw ValidationException::withMessages(['context' => 'Verification requires an active class, section and subject with an open assessment.']);
+            }
+            app(ExamSubjectService::class)->assertReady($exam);
+            $enrollments = StudentEnrollment::with(['student', 'section'])->where('academic_year_id', $subject->academic_year_id)->where('class_id', $subject->class_id)
+                ->where('section_id', $section->id)->where('status', 'ACTIVE')->whereHas('student', fn ($q) => $q->where('status', 'ACTIVE'))->lockForUpdate()->get();
+            if ($enrollments->isEmpty()) {
+                throw ValidationException::withMessages(['roster' => 'There are no active students to verify.']);
+            }
+            $marks = StudentMark::with(['exam', 'examSubject.exam.academicYear', 'examSubject.exam.schoolClass', 'examSubject.exam.examTerm', 'examSubject.classSubject', 'examSubject.subject', 'enrollment.section', 'enrollment.student'])
+                ->where('exam_subject_id', $subject->id)->whereIn('enrollment_id', $enrollments->pluck('id'))->lockForUpdate()->get()->keyBy('enrollment_id');
+            foreach ($enrollments as $enrollment) {
+                $mark = $marks->get($enrollment->id);
+                if (! $mark || ! in_array($mark->status->value, ['SUBMITTED', 'VERIFIED'], true)) {
+                    throw ValidationException::withMessages(['roster' => 'Every active student must have submitted marks before this section can be verified.']);
+                }
+                if ($mark->status->value === 'SUBMITTED') {
+                    $this->assertReady($mark);
+                }
+            }
+            foreach ($enrollments as $enrollment) {
+                $mark = $marks->get($enrollment->id);
+                if ($mark->status->value !== 'SUBMITTED') continue;
+                $before = $mark->getAttributes();
+                $mark->forceFill(['status' => 'VERIFIED', 'verified_by' => $actor->id, 'verified_at' => now(), 'lock_version' => $mark->lock_version + 1])->save();
+                app(AuditLogger::class)->record($actor, 'MARKS_VERIFIED', 'student_mark', $mark->id, $before, $mark->getAttributes(), 'examinations');
+            }
+        });
+    }
+
     public function transition(User $actor, StudentMark $mark, array $data): void
     {
         abort_unless((int) $mark->school_id === app(CurrentSchool::class)->id(), 403);
@@ -29,12 +75,18 @@ class MarksVerificationService
             $mark = StudentMark::whereKey($mark->id)->lockForUpdate()->firstOrFail();
             $exam = Exam::whereKey($mark->exam_id)->lockForUpdate()->firstOrFail();
             $mark->setRelation('exam', $exam);
-            Gate::forUser($actor)->authorize('transition', [$mark, $data['action']]);
+            if ($data['action'] === 'verify') {
+                abort_unless((int) $mark->school_id === app(CurrentSchool::class)->id() && $actor->can('marks.view') && $actor->can('marks.verify'), 403);
+                abort_unless(app(MarksAccess::class)->elevated($actor) || app(MarksAccess::class)->canVerifySection($actor, $mark->examSubject, $mark->enrollment->section), 403);
+                abort_unless($mark->status->value === 'SUBMITTED', 403);
+            } else {
+                Gate::forUser($actor)->authorize('transition', [$mark, $data['action']]);
+            }
             if ((int) $data['version'] !== $mark->lock_version) {
                 throw ValidationException::withMessages(['version' => 'These marks changed. Reload the record before continuing.']);
             }
             $expected = ['verify' => 'SUBMITTED', 'lock' => 'VERIFIED', 'unlock' => 'LOCKED'][$data['action']];
-            if ($mark->status->value !== $expected || $exam->status->value !== 'MARKS_ENTRY' || $exam->academicYear->status->value !== 'ACTIVE') {
+            if ($mark->status->value !== $expected || ! in_array($exam->status->value, ['MARKS_ENTRY', 'OPEN'], true) || $exam->academicYear->status->value !== 'ACTIVE') {
                 throw ValidationException::withMessages(['workflow' => 'This action requires '.$expected.' marks in an active year and an exam accepting marks.']);
             }
             if ($data['action'] !== 'unlock') {
@@ -68,6 +120,13 @@ class MarksVerificationService
         $enrollment = $mark->enrollment;
         if (! app(MarksEntryService::class)->writable($subject) || ! $enrollment->section->isEligible() || $enrollment->status->value !== 'ACTIVE' || $enrollment->student->status->value !== 'ACTIVE') {
             throw ValidationException::withMessages(['context' => 'Resolve inactive exam, subject or student enrollment context before review.']);
+        }
+        if ($mark->is_not_evaluated) {
+            if ($mark->is_absent || $mark->theory_marks !== null || $mark->practical_marks !== null || $mark->total_marks !== null || ! $mark->submitted_by || ! $mark->submitted_at) {
+                throw ValidationException::withMessages(['marks' => 'Not evaluated rows must have no marks and complete submission metadata.']);
+            }
+
+            return;
         }
         app(ExamSubjectService::class)->assertReady($mark->exam);
         $rules = [];

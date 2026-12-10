@@ -15,7 +15,7 @@ class StudentMark extends Model
 
     protected function casts(): array
     {
-        return ['theory_marks' => 'decimal:2', 'practical_marks' => 'decimal:2', 'total_marks' => 'decimal:2', 'is_absent' => 'boolean', 'status' => StudentMarkStatus::class, 'lock_version' => 'integer', 'submitted_at' => 'datetime', 'verified_at' => 'datetime', 'locked_at' => 'datetime'];
+        return ['theory_marks' => 'decimal:2', 'practical_marks' => 'decimal:2', 'total_marks' => 'decimal:2', 'is_absent' => 'boolean', 'is_not_evaluated' => 'boolean', 'status' => StudentMarkStatus::class, 'lock_version' => 'integer', 'submitted_at' => 'datetime', 'verified_at' => 'datetime', 'locked_at' => 'datetime'];
     }
 
     public function examSubject(): BelongsTo

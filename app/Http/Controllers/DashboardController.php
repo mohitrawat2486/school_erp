@@ -57,8 +57,8 @@ class DashboardController extends Controller
 
         if ($year && $can('marks.view')) {
             $pendingMarks = StudentMark::where('school_id', $schoolId)->whereHas('exam', fn (Builder $q) => $q->where('academic_year_id', $year->id))->where('status', StudentMarkStatus::Submitted->value)->count();
-            if ($pendingMarks > 0 && $user->can('viewAny', StudentMark::class)) {
-                $attention[] = ['title' => $pendingMarks.' marks awaiting verification', 'detail' => 'Review submitted marks for the current academic year.', 'href' => route('marks-review.index'), 'label' => 'Review marks', 'tone' => 'info'];
+            if ($pendingMarks > 0 && $can('marks.verify')) {
+                $attention[] = ['title' => $pendingMarks.' marks awaiting verification', 'detail' => 'Review submitted marks in the marks entry workspace.', 'href' => route('marks.workspace', ['mode' => 'review']), 'label' => 'Open marks entry', 'tone' => 'info'];
             }
 
             $entryQuery = Exam::where('school_id', $schoolId)->where('academic_year_id', $year->id)->whereIn('status', [ExamStatus::Open->value, ExamStatus::MarksEntry->value]);

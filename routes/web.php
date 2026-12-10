@@ -17,7 +17,6 @@ use App\Http\Controllers\GradingSchemeController;
 use App\Http\Controllers\GuardianController;
 use App\Http\Controllers\ManagedUserController;
 use App\Http\Controllers\MarksEntryController;
-use App\Http\Controllers\MarksVerificationController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\ReportCardController;
 use App\Http\Controllers\ReportPdfController;
@@ -114,16 +113,13 @@ Route::middleware('auth')->group(function () {
             Route::put('/{grading_scheme}/rules/{grade_rule}', [GradingSchemeController::class, 'ruleUpdate'])->name('grading.rules.update');
             Route::delete('/{grading_scheme}/rules/{grade_rule}', [GradingSchemeController::class, 'ruleDelete'])->name('grading.rules.destroy');
         });
-        Route::prefix('examinations/marks-review')->middleware('can:marks.view')->group(function () {
-            Route::get('/', [MarksVerificationController::class, 'index'])->name('marks-review.index');
-            Route::get('/{student_mark}', [MarksVerificationController::class, 'show'])->name('marks-review.show');
-            Route::post('/{student_mark}', [MarksVerificationController::class, 'transition'])->name('marks-review.transition');
-        });
         Route::prefix('examinations/marks')->middleware('can:marks.view')->group(function () {
             Route::get('/', [MarksEntryController::class, 'index'])->name('marks.index');
             Route::get('/select', [MarksEntryController::class, 'select'])->name('marks.select');
             Route::get('/workspace', [MarksEntryController::class, 'workspace'])->name('marks.workspace');
             Route::post('/workspace/{exam_subject}', [MarksEntryController::class, 'saveWorkspace'])->name('marks.workspace.store');
+            Route::post('/workspace/{exam_subject}/verify', [MarksEntryController::class, 'verifyWorkspace'])->name('marks.workspace.verify');
+            Route::post('/workspace/marks/{student_mark}/transition', [MarksEntryController::class, 'transitionWorkspaceMark'])->name('marks.workspace.mark-transition');
             Route::get('/{exam_subject}', [MarksEntryController::class, 'show'])->name('marks.show');
             Route::post('/{exam_subject}', [MarksEntryController::class, 'store'])->name('marks.store');
         });

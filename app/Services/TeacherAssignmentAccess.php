@@ -51,6 +51,20 @@ class TeacherAssignmentAccess
         return $this->permits($user, 'marks.verify', AssignmentType::ClassTeacher, $yearId, $classId, $sectionId, null);
     }
 
+    public function canVerifySubject(User $user, int $yearId, int $classId, int $sectionId, int $subjectId): bool
+    {
+        return $this->permits($user, 'marks.verify', AssignmentType::SubjectTeacher, $yearId, $classId, $sectionId, $subjectId);
+    }
+
+    public function classTeacherAssignments(User $user): \Illuminate\Database\Eloquent\Builder
+    {
+        $user = $user->fresh();
+        $teacherId = $user?->employee?->teacherProfile?->id;
+
+        return TeacherAssignment::effective()->where('assignment_type', AssignmentType::ClassTeacher->value)
+            ->where('teacher_id', $teacherId ?? 0);
+    }
+
     public function canCorrectClassMarks(User $user, int $yearId, int $classId, int $sectionId, int $subjectId): bool
     {
         return $this->permits($user, 'marks.update', AssignmentType::ClassTeacher, $yearId, $classId, $sectionId, $subjectId);

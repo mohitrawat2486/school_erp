@@ -248,7 +248,7 @@ See [development/step-18.md](development/step-18.md) for schema, routes, permiss
 
 ## Step 19: Marks Verification
 
-Open **Examinations → Marks Verification** (`/examinations/marks-review`) to review submitted entries, verify them, then lock them. The searchable queue is paginated and includes workflow actors/timestamps. Unlock requires its own permission and a nonblank reason, returns the row to draft, and clears approvals so the correction must be submitted and reviewed again.
+Open **Examinations → Marks Entry** (`/examinations/marks/workspace`) to enter, review, and verify marks in one workspace. In **Review & Verify**, administrators with the relevant permissions can lock verified marks or unlock a row with a reason. Unlocking returns the row to draft and clears approvals so the correction must be submitted and reviewed again.
 
 Reading requires `marks.view` plus a review permission. Actions separately require `marks.verify`, `marks.lock` or `marks.unlock`. These permissions grant school-wide review access; ordinary teacher entry retains assignment restrictions. Actions recheck fresh state and row versions, and every transition is transactional with its audit. Later exam states and closed years remain read-only.
 See [development/step-19.md](development/step-19.md) for files, routes, lifecycle decisions, permissions and testing instructions. No migration is needed because the marks schema already contains workflow fields.

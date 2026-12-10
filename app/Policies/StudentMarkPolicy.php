@@ -9,7 +9,7 @@ class StudentMarkPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can('marks.view') && ($user->can('marks.verify') || $user->can('marks.lock') || $user->can('marks.unlock'));
+        return $user->can('marks.view') && ($user->can('marks.lock') || $user->can('marks.unlock'));
     }
 
     public function view(User $user, StudentMark $mark): bool

@@ -61,9 +61,6 @@
                     <x-sidebar-link :href="route('exam-subjects.index')" :active="request()->routeIs('exam-subjects.*')" icon="book" label="Exam Subjects" />
                     <x-sidebar-link :href="route('grading.index')" :active="request()->routeIs('grading.*')" icon="book" label="Grading Schemes" />
                 @endcan
-                @can('viewAny', \App\Models\StudentMark::class)
-                    <x-sidebar-link :href="route('marks-review.index')" icon="shield" label="Marks Verification" :active="request()->routeIs('marks-review.*')" />
-                @endcan
                 @can('marks.view')
                     <x-sidebar-link :href="route('marks.workspace')" icon="assignment" label="Marks Entry" :active="request()->routeIs('marks.*')" />
                 @endcan

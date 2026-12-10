@@ -1,5 +1,7 @@
 # Step 19 — Marks Verification (plan Phase 17)
 
+> **Current workflow:** the standalone Marks Verification queue and `/examinations/marks-review` routes have been retired. Teachers verify in Marks Entry → Review & Verify; administrators lock or unlock rows in that same workspace. The details below document the original implementation and its workflow rules.
+
 ## Delivered
 
 Open **Examinations → Marks Verification** to search the school review queue by student name/admission number, exam or subject. Filter by DRAFT, SUBMITTED, VERIFIED or LOCKED; queues paginate at 20 records. Exact exam, exam-subject and section filters are supported, including the shortcut from the entry roster.
@@ -52,11 +54,11 @@ Services lock the school and refresh actor, mark and exam before checking permis
 
 Verification revalidates component limits, exact server total and submission metadata. Existing school scopes/composite foreign keys remain authoritative for ownership and marks identity. Cross-school route IDs return 404; direct service calls also check ownership. Inactive/historical records stay visible in the authorized queue without being erased from history. Text output, including remarks and names, is escaped.
 
-## Routes
+## Current routes
 
-- `GET /examinations/marks-review` — queue; optional `q`, `status`, `exam_id`, `exam_subject_id`, `section_id`.
-- `GET /examinations/marks-review/{student_mark}` — review details.
-- `POST /examinations/marks-review/{student_mark}` — `action=verify|lock|unlock`, expected `version`, and `reason` for unlock.
+- `GET /examinations/marks/workspace` — marks entry and review workspace.
+- `POST /examinations/marks/workspace/{exam_subject}/verify` — verify a complete subject roster.
+- `POST /examinations/marks/workspace/marks/{student_mark}/transition` — lock or unlock a row; unlock requires a reason.
 
 ## Manual testing
 

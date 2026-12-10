@@ -1,7 +1,7 @@
 <x-app-layout title="Enter Marks" :full-width="true">
 <a href="{{ route('marks.index', request()->query()) }}" class="text-sm font-semibold text-[#8b2f24]">← Back to marks list</a><h1 class="mt-4 font-bold">{{ $subject->subject->name }}</h1><p class="mt-2 mb-6 text-slate-500">{{ $subject->exam->academicYear->name }} · {{ $subject->exam->name }} · {{ $subject->exam->schoolClass->name }}@if($section) · {{ $section->name }}@endif</p>
 <x-admin-feedback />
-@can('viewAny', \App\Models\StudentMark::class)<p class="mb-6"><a href="{{ route('marks-review.index',['exam_subject_id'=>$subject->id,'section_id'=>$section?->id]) }}" class="text-sm font-semibold text-[#8b2f24]">Review marks for this subject →</a></p>@endcan
+<p class="mb-6"><a href="{{ route('marks.workspace',['academic_year_id'=>$subject->academic_year_id,'class_id'=>$subject->class_id,'section_id'=>$section?->id,'exam_id'=>$subject->exam_id,'exam_subject_id'=>$subject->id,'mode'=>$section?'review':'edit']) }}" class="text-sm font-semibold text-[#8b2f24]">Open in marks workspace →</a></p>
 @if(!$section)
 <x-data-table :records="$sections" title="Choose section"><table class="w-full text-left"><thead><tr><th>Section</th><th>Status</th><th>Action</th></tr></thead><tbody>@forelse($sections as $item)<tr><td>{{ $item->name }}</td><td><x-status-badge :value="$item->status->value" /></td><td><a class="table-action text-[#8b2f24]" href="{{ route('marks.show',[$subject,'section_id'=>$item->id,...request()->query()]) }}">View roster <x-icon name="chevron-right" /></a></td></tr>@empty<tr><td colspan="3">No assigned sections available.</td></tr>@endforelse</tbody></table></x-data-table>
 @else

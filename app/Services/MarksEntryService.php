@@ -39,7 +39,7 @@ class MarksEntryService
     public function save(User $actor, ExamSubject $subject, Section $section, array $data, int $maxRows = 20): void
     {
         abort_unless((int) $subject->school_id === app(CurrentSchool::class)->id() && (int) $section->school_id === app(CurrentSchool::class)->id(), 403);
-        Validator::make($data, ['action' => 'required|in:draft,submit', 'rows' => 'required|array|min:1|max:'.$maxRows, 'rows.*' => 'array:enrollment_id,version,theory_marks,practical_marks,is_absent,remarks', 'rows.*.enrollment_id' => 'required|integer|distinct|min:1', 'rows.*.version' => 'required|integer|min:0', 'rows.*.is_absent' => 'required|boolean', 'rows.*.remarks' => 'nullable|string|max:500', 'rows.*.theory_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99', 'rows.*.practical_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99'])->validate();
+        Validator::make($data, ['action' => 'required|in:draft,submit', 'rows' => 'required|array|min:1|max:'.$maxRows, 'rows.*' => 'array:enrollment_id,version,theory_marks,practical_marks,is_absent,is_not_evaluated,remarks', 'rows.*.enrollment_id' => 'required|integer|distinct|min:1', 'rows.*.version' => 'required|integer|min:0', 'rows.*.is_absent' => 'required|boolean', 'rows.*.is_not_evaluated' => 'sometimes|boolean', 'rows.*.remarks' => 'nullable|string|max:500', 'rows.*.theory_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99', 'rows.*.practical_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99'])->validate();
         DB::transaction(function () use ($actor, $subject, $section, $data) {
             School::whereKey(app(CurrentSchool::class)->id())->lockForUpdate()->firstOrFail();
             $actor = $actor->fresh();
@@ -49,6 +49,7 @@ class MarksEntryService
             $subject->setRelation('exam', $exam);
             $section = Section::whereKey($section->id)->lockForUpdate()->firstOrFail();
             app(MarksAccess::class)->authorize($actor, $subject, $section->id);
+            abort_unless(app(MarksAccess::class)->canEnterSection($actor, $subject, $section), 403);
             abort_unless($actor->can('marks.enter') && ($data['action'] !== 'submit' || $actor->can('marks.submit')), 403);
             if (! $this->writable($subject) || ! $section->isEligible() || (int) $section->class_id !== (int) $subject->class_id || $exam->examTerm->status->value !== 'ACTIVE') {
                 throw ValidationException::withMessages(['context' => 'Marks entry requires an open exam, active year, term, class, section and subject.']);
@@ -70,16 +71,20 @@ class MarksEntryService
                     abort_unless($actor->can('marks.update'), 403);
                 }
                 $absent = (bool) $row['is_absent'];
+                $notEvaluated = (bool) ($row['is_not_evaluated'] ?? false);
+                if ($absent && $notEvaluated) {
+                    throw ValidationException::withMessages(["rows.$index" => 'A student cannot be both absent and not evaluated.']);
+                }
                 $values = [];
                 $complete = true;
                 foreach (['theory', 'practical'] as $component) {
                     $field = $component.'_marks';
                     $max = $subject->{$component.'_max_marks'};
                     $value = $row[$field] ?? null;
-                    if ($value !== null && ($absent || $max === null || $this->hundredths($value) > $this->hundredths($max))) {
+                    if ($value !== null && ($absent || $notEvaluated || $max === null || $this->hundredths($value) > $this->hundredths($max))) {
                         throw ValidationException::withMessages(["rows.$index.$field" => 'Enter a value within the configured component maximum, or leave blank when absent/unused.']);
                     }
-                    if (! $absent && $max !== null && $value === null) {
+                    if (! $absent && ! $notEvaluated && $max !== null && $value === null) {
                         $complete = false;
                     }
                     $values[$field] = $value;
@@ -89,6 +94,7 @@ class MarksEntryService
                 }
                 $values['total_marks'] = (! $absent && $complete) ? MarksConfiguration::total(['theory_max_marks' => $values['theory_marks'], 'practical_max_marks' => $values['practical_marks']]) : null;
                 $values['is_absent'] = $absent;
+                $values['is_not_evaluated'] = $notEvaluated;
                 $values['remarks'] = $row['remarks'] ?? null;
                 $new = ! $mark;
                 $before = $mark?->getAttributes() ?? [];

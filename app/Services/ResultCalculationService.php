@@ -214,6 +214,9 @@ class ResultCalculationService
                         if (! $mark || $mark->status->value !== 'LOCKED' || ! $mark->submitted_by || ! $mark->submitted_at || ! $mark->verified_by || ! $mark->verified_at || ! $mark->locked_by || ! $mark->locked_at || (int) $mark->student_id !== $enrollment->student_id) {
                             throw ValidationException::withMessages(['marks' => 'Every active student and exam subject requires locked marks with complete workflow metadata.']);
                         }
+                        if ($mark->is_not_evaluated) {
+                            throw ValidationException::withMessages(['marks' => 'Resolve every Not Evaluated student before calculating official results.']);
+                        }
                         $row = $this->calculateSubjectResult($mark->only(['theory_marks', 'practical_marks', 'is_absent']), $subject->only(['theory_max_marks', 'practical_max_marks', 'passing_marks']));
                         if ($mark->total_marks !== ($row['is_absent'] ? null : $row['obtained_marks'])) {
                             throw ValidationException::withMessages(['marks' => 'Saved total marks do not match their components.']);
