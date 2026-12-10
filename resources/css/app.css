@@ -1240,15 +1240,34 @@ html.employee-preview-open, html.teacher-preview-open { overflow: hidden; }
 .marks-lock-button,.marks-unlock-button { padding:.55rem .8rem; border:0; border-radius:.55rem; color:#fff; background:#315d52; font-size:.69rem; font-weight:800; cursor:pointer; }
 .marks-unlock-button { background:#8b2f24; }
 .marks-back-edit { display:inline-flex; margin:1rem; color:var(--mw-maroon); font-size:.72rem; font-weight:750; text-decoration:none; }
-.marks-verify-form { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin:0 1rem 1rem; padding:.85rem 1rem; border:1px solid #e8edf0; border-radius:.7rem; background:#fbfcfd; }
-.marks-verify-form > div { display:grid; gap:.2rem; }
-.marks-verify-form strong { color:#364b56; font-size:.72rem; }
-.marks-verify-form small { color:#75838b; font-size:.63rem; }
-.marks-verify-form button:disabled { border-color:#cbd5da; color:#819099; background:#e9eef1; cursor:not-allowed; }
+.marks-verification-card { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:1rem; margin:0 1rem 1rem; padding:1.1rem 1.2rem; border:1px solid #e8d8d2; border-radius:.9rem; background:linear-gradient(115deg,#fffaf8 0%,#fff 72%); box-shadow:0 8px 24px #58271d0a; }
+.marks-verification-icon { display:grid; width:2.65rem; height:2.65rem; flex:none; place-items:center; border:1px solid #f0d7ce; border-radius:.8rem; color:#8b2f24; background:#fff1ec; }
+.marks-verification-icon svg { width:1.2rem; height:1.2rem; }
+.marks-verification-copy { display:grid; gap:.22rem; }
+.marks-verification-eyebrow { color:#946357; font-size:.58rem; font-weight:850; letter-spacing:.1em; }
+.marks-verification-copy strong { color:#293d47; font-size:.82rem; font-weight:800; }
+.marks-verification-copy p { margin:0; color:#596c75; font-size:.7rem; line-height:1.45; }
+.marks-verification-copy small { color:#819099; font-size:.62rem; }
+.marks-verification-submit { display:inline-flex; min-height:2.8rem; align-items:center; justify-content:center; gap:.5rem; padding:.7rem 1rem; border:1px solid #7b291f; border-radius:.65rem; color:#fff; background:linear-gradient(135deg,#963b2e,#76271f); box-shadow:0 5px 12px #8b2f2426; font-size:.72rem; font-weight:800; white-space:nowrap; cursor:pointer; transition:transform .15s ease,box-shadow .15s ease,background .15s ease; }
+.marks-verification-submit svg { width:1rem; height:1rem; }
+.marks-verification-submit > span { display:grid; min-width:1.25rem; height:1.25rem; place-items:center; padding:0 .25rem; border-radius:999px; color:#70261e; background:#fff; font-size:.6rem; }
+.marks-verification-submit:not(:disabled):hover { transform:translateY(-1px); background:linear-gradient(135deg,#843126,#642119); box-shadow:0 7px 16px #8b2f2433; }
+.marks-verification-submit:disabled { border-color:#d5dcdf; color:#7a878d; background:#edf1f2; box-shadow:none; cursor:not-allowed; }
+.marks-verification-card.is-blocked { border-color:#eadfbe; background:linear-gradient(115deg,#fffdf7 0%,#fff 72%); }
+.marks-verification-card.is-blocked .marks-verification-icon { border-color:#f0e3b9; color:#87661b; background:#fff8df; }
+.marks-verification-card.is-blocked .marks-verification-eyebrow { color:#8a6e2d; }
+.marks-verification-card.is-complete { border-color:#d4e7dc; background:linear-gradient(115deg,#f5fbf7 0%,#fff 72%); }
+.marks-verification-card.is-complete .marks-verification-icon { border-color:#cce3d5; color:#2d7150; background:#e9f6ed; }
+.marks-verification-card.is-complete .marks-verification-eyebrow { color:#39805d; }
+.marks-next-subject { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.55rem; min-width:11rem; padding:.6rem .75rem; border:1px solid #cfe2d6; border-radius:.65rem; color:#286746; background:#fff; font-size:.64rem; font-weight:800; text-decoration:none; }
+.marks-next-subject span { overflow:hidden; color:#476559; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
+.marks-next-subject svg { width:.9rem; height:.9rem; }
+.marks-all-reviewed { color:#39805d; font-size:.69rem; font-weight:750; }
 .marks-roster-table tr[hidden] { display:none; }
 @media(max-width:850px) { .marks-context-card { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }.marks-context-chevron { display:none; } }
 @media(max-width:600px) { .marks-workspace-heading { align-items:flex-start; }.marks-workspace-heading h1 { font-size:1.45rem; }.marks-workspace-heading p:last-child { max-width:18rem; line-height:1.5; }.marks-history-link { font-size:0; }.marks-history-link svg { width:1.2rem; height:1.2rem; }.marks-context-card { grid-template-columns:1fr 1fr; padding:.75rem; }.marks-entry-panel-heading { padding:.9rem; }.marks-grid-help { align-items:flex-start; }.marks-grid-help kbd { display:none; }.marks-savebar { align-items:flex-start; flex-direction:column; }.marks-savebar > div:last-child { width:100%; }.marks-savebar button { flex:1; }.marks-roster-table { min-width:46rem; } }
 @media(max-width:800px) { .marks-summary { grid-template-columns:repeat(4,minmax(0,1fr)); } }
-@media(max-width:600px) { .marks-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }.marks-review-toolbar { align-items:flex-start; }.marks-review-filters { width:100%; }.marks-verify-form { align-items:flex-start; flex-direction:column; }.marks-verify-form button { width:100%; } }
+@media(max-width:700px) { .marks-verification-card { grid-template-columns:auto minmax(0,1fr); align-items:start; padding:.9rem; }.marks-verification-icon { width:2.3rem; height:2.3rem; }.marks-verification-submit,.marks-next-subject,.marks-all-reviewed { grid-column:1 / -1; width:100%; }.marks-next-subject { grid-template-columns:auto minmax(0,1fr) auto; }.marks-verification-submit { min-height:2.7rem; } }
+@media(max-width:600px) { .marks-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }.marks-review-toolbar { align-items:flex-start; }.marks-review-filters { width:100%; } }
 @media(max-width:390px) { .marks-context-card { grid-template-columns:1fr; }.marks-savebar > div:last-child { flex-direction:column; }.marks-savebar button { width:100%; } }
 @media(prefers-reduced-motion:reduce) { .marks-subject-tab { scroll-behavior:auto; } }
