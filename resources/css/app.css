@@ -1363,3 +1363,10 @@ html.employee-preview-open, html.teacher-preview-open { overflow: hidden; }
 .marks-name-cell:has(.marks-student-select) { position:relative; padding-left:2.5rem!important; }
 @media(max-width:700px) { .marks-bulk-toolbar { align-items:stretch; margin-inline:.65rem; }.marks-bulk-controls { display:grid; grid-template-columns:1fr 1fr; }.marks-bulk-action-label,.marks-bulk-reason { min-width:0; }.marks-bulk-submit { grid-column:1 / -1; min-height:2.6rem; } }
 @media(max-width:390px) { .marks-bulk-controls { grid-template-columns:1fr; }.marks-bulk-submit { grid-column:auto; } }
+.marks-workflow-blocked { display:flex; align-items:flex-start; gap:.7rem; margin:0 1rem .75rem; padding:.75rem .9rem; border:1px solid #eddfbd; border-radius:.7rem; color:#745c27; background:#fffcf3; }
+.marks-workflow-blocked > svg { width:1rem; height:1rem; flex:none; margin-top:.12rem; }
+.marks-workflow-blocked strong { color:#6e5420; font-size:.68rem; }
+.marks-workflow-blocked p { margin:.2rem 0 0; color:#7c6a43; font-size:.62rem; line-height:1.5; }
+.marks-workflow-blocked a { display:inline-flex; align-items:center; gap:.25rem; margin-top:.35rem; color:#7b3027; font-size:.62rem; font-weight:800; text-decoration:none; }
+.marks-workflow-blocked a svg { width:.8rem; height:.8rem; }
+@media(max-width:700px) { .marks-workflow-blocked { margin-inline:.65rem; } }

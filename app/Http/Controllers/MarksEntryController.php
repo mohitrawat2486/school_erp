@@ -108,7 +108,7 @@ class MarksEntryController extends Controller
         }
         $selectedState = $exam?->status->value;
         $canEdit = $subject && $section && $service->writable($subject) && $request->user()->can('marks.enter') && $access->canEnterSection($request->user(), $subject, $section);
-        $canVerify = $subject && $section && $request->user()->can('marks.verify') && ($access->elevated($request->user()) || $access->canVerifySection($request->user(), $subject, $section));
+        $canVerify = $subject && $section && $service->writable($subject) && $request->user()->can('marks.verify') && ($access->elevated($request->user()) || $access->canVerifySection($request->user(), $subject, $section));
         $writable = $canEdit;
         $mode = $filters['mode'] ?? 'edit';
         $summary = ['students' => $roster->count(), 'complete' => 0, 'incomplete' => 0, 'absent' => 0, 'not_evaluated' => 0, 'needs_review' => 0, 'errors' => 0];

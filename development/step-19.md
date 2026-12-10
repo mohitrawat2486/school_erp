@@ -58,7 +58,7 @@ Verification revalidates component limits, exact server total and submission met
 
 - `GET /examinations/marks/workspace` — marks entry and review workspace.
 - `POST /examinations/marks/workspace/{exam_subject}/verify` — verify a complete subject roster.
-- `POST /examinations/marks/workspace/marks/{student_mark}/transition` — lock or unlock a row; unlock requires a reason.
+- `POST /examinations/marks/workspace/{exam_subject}/bulk-transition` — bulk lock verified marks or bulk unlock locked marks; unlock requires a reason.
 
 ## Manual testing
 

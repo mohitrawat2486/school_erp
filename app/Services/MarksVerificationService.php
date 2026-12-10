@@ -86,8 +86,20 @@ class MarksVerificationService
                 throw ValidationException::withMessages(['version' => 'These marks changed. Reload the record before continuing.']);
             }
             $expected = ['verify' => 'SUBMITTED', 'lock' => 'VERIFIED', 'unlock' => 'LOCKED'][$data['action']];
-            if ($mark->status->value !== $expected || ! in_array($exam->status->value, ['MARKS_ENTRY', 'OPEN'], true) || $exam->academicYear->status->value !== 'ACTIVE') {
-                throw ValidationException::withMessages(['workflow' => 'This action requires '.$expected.' marks in an active year and an exam accepting marks.']);
+            if ($mark->status->value !== $expected) {
+                throw ValidationException::withMessages(['workflow' => 'This action requires '.$expected.' marks. Refresh the roster and select the row again.']);
+            }
+            if ($exam->academicYear->status->value !== 'ACTIVE') {
+                throw ValidationException::withMessages(['workflow' => 'Marks can only be changed while the academic year is active.']);
+            }
+            if (! in_array($exam->status->value, ['MARKS_ENTRY', 'OPEN'], true)) {
+                $message = match ($exam->status->value) {
+                    'VERIFICATION', 'APPROVED' => 'A result batch is under review. Return it from Result Approval to restore Marks Entry, then unlock these marks.',
+                    'PUBLISHED' => 'This assessment has published results. Its marks are read-only and cannot be unlocked.',
+                    'CLOSED' => 'This assessment is closed; marks are read-only in its current workflow.',
+                    default => 'This assessment must be Open or in Marks Entry before changing marks.',
+                };
+                throw ValidationException::withMessages(['workflow' => $message]);
             }
             if ($data['action'] !== 'unlock') {
                 $this->assertReady($mark);
