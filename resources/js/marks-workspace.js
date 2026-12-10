@@ -124,6 +124,63 @@ if (form) {
     });
 }
 
+let syncBulkToolbar = () => {};
+
+const bulkForm = document.querySelector('[data-bulk-marks-form]');
+
+if (bulkForm) {
+    const actionSelect = bulkForm.querySelector('[data-bulk-action]');
+    const checks = [...document.querySelectorAll('[data-bulk-mark]')];
+    const selectAll = document.querySelector('[data-bulk-select-all]');
+    const count = bulkForm.querySelector('[data-bulk-count]');
+    const submit = bulkForm.querySelector('[data-bulk-submit]');
+    const reasonWrap = bulkForm.querySelector('[data-bulk-reason]');
+    const reasonInput = bulkForm.querySelector('[data-bulk-reason-input]');
+
+    syncBulkToolbar = () => {
+        const action = actionSelect.value;
+        const eligibleStatus = action === 'lock' ? 'VERIFIED' : 'LOCKED';
+        checks.forEach((checkbox) => {
+            const eligible = checkbox.dataset.markState === eligibleStatus;
+            if (!eligible) checkbox.checked = false;
+            checkbox.disabled = !eligible;
+        });
+        const selected = checks.filter((checkbox) => checkbox.checked && !checkbox.disabled);
+        count.textContent = String(selected.length);
+        submit.textContent = action === 'lock' ? 'Lock selected' : 'Unlock selected';
+        submit.disabled = selected.length === 0 || (action === 'unlock' && !reasonInput?.value.trim());
+        if (reasonWrap) reasonWrap.hidden = action !== 'unlock';
+        if (reasonInput) reasonInput.required = action === 'unlock';
+
+        const visibleEligible = checks.filter((checkbox) => !checkbox.disabled && !checkbox.closest('tr')?.hidden);
+        if (selectAll) {
+            selectAll.disabled = visibleEligible.length === 0;
+            selectAll.checked = visibleEligible.length > 0 && visibleEligible.every((checkbox) => checkbox.checked);
+            selectAll.indeterminate = visibleEligible.some((checkbox) => checkbox.checked) && !selectAll.checked;
+        }
+    };
+
+    actionSelect.addEventListener('change', syncBulkToolbar);
+    checks.forEach((checkbox) => checkbox.addEventListener('change', syncBulkToolbar));
+    selectAll?.addEventListener('change', () => {
+        checks.filter((checkbox) => !checkbox.disabled && !checkbox.closest('tr')?.hidden)
+            .forEach((checkbox) => { checkbox.checked = selectAll.checked; });
+        syncBulkToolbar();
+    });
+    reasonInput?.addEventListener('input', syncBulkToolbar);
+    bulkForm.addEventListener('submit', (event) => {
+        const selected = checks.filter((checkbox) => checkbox.checked && !checkbox.disabled);
+        if (selected.length === 0) {
+            event.preventDefault();
+            return;
+        }
+        const action = actionSelect.value;
+        const actionLabel = action === 'lock' ? 'lock' : 'unlock';
+        if (!window.confirm(`Are you sure you want to ${actionLabel} marks for ${selected.length} selected student${selected.length === 1 ? '' : 's'}?`)) event.preventDefault();
+    });
+    syncBulkToolbar();
+}
+
 document.querySelectorAll('[data-mark-filter]').forEach((button) => button.addEventListener('click', () => {
     const form = document.querySelector('[data-marks-workspace-form]');
     const rows = [...(form?.querySelectorAll('[data-mark-row]') ?? [])];
@@ -136,6 +193,7 @@ document.querySelectorAll('[data-mark-filter]').forEach((button) => button.addEv
             : filter === 'not-evaluated' ? state !== 'not-evaluated' : false;
     });
     document.querySelectorAll('[data-mark-filter]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+    syncBulkToolbar();
 }));
 
 document.querySelectorAll('[data-verify-form]').forEach((verifyForm) => verifyForm.addEventListener('submit', (event) => {

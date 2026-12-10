@@ -119,7 +119,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/workspace', [MarksEntryController::class, 'workspace'])->name('marks.workspace');
             Route::post('/workspace/{exam_subject}', [MarksEntryController::class, 'saveWorkspace'])->name('marks.workspace.store');
             Route::post('/workspace/{exam_subject}/verify', [MarksEntryController::class, 'verifyWorkspace'])->name('marks.workspace.verify');
-            Route::post('/workspace/marks/{student_mark}/transition', [MarksEntryController::class, 'transitionWorkspaceMark'])->name('marks.workspace.mark-transition');
+            Route::post('/workspace/{exam_subject}/bulk-transition', [MarksEntryController::class, 'bulkTransitionWorkspace'])->name('marks.workspace.bulk-transition');
             Route::get('/{exam_subject}', [MarksEntryController::class, 'show'])->name('marks.show');
             Route::post('/{exam_subject}', [MarksEntryController::class, 'store'])->name('marks.store');
         });

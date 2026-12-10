@@ -114,6 +114,43 @@ class MarksVerificationService
         });
     }
 
+    public function transitionMany(User $actor, array $versions, string $action, ?string $reason = null): int
+    {
+        Validator::make([
+            'action' => $action,
+            'versions' => $versions,
+            'reason' => $reason,
+        ], [
+            'action' => 'required|in:lock,unlock',
+            'versions' => 'required|array|min:1|max:500',
+            'versions.*' => 'required|integer|min:1',
+            'reason' => ['required_if:action,unlock', 'nullable', 'string', 'max:1000'],
+        ])->validate();
+        if ($action === 'unlock' && trim($reason ?? '') === '') {
+            throw ValidationException::withMessages(['reason' => 'Explain why these locked marks need correction.']);
+        }
+
+        $ids = array_map('intval', array_keys($versions));
+        sort($ids);
+        DB::transaction(function () use ($actor, $versions, $action, $reason, $ids) {
+            School::whereKey(app(CurrentSchool::class)->id())->lockForUpdate()->firstOrFail();
+            $actor = $actor->fresh();
+            abort_unless($actor, 403);
+            $marks = StudentMark::whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            abort_unless($marks->count() === count($ids), 404);
+
+            foreach ($ids as $id) {
+                $this->transition($actor, $marks->get($id), [
+                    'action' => $action,
+                    'version' => $versions[$id] ?? $versions[(string) $id] ?? null,
+                    'reason' => $reason,
+                ]);
+            }
+        });
+
+        return count($ids);
+    }
+
     private function assertReady(StudentMark $mark): void
     {
         $subject = $mark->examSubject;

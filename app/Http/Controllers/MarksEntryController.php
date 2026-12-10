@@ -15,6 +15,7 @@ use App\Services\MarksAccess;
 use App\Services\MarksEntryService;
 use App\Services\MarksVerificationService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class MarksEntryController extends Controller
 {
@@ -173,37 +174,54 @@ class MarksEntryController extends Controller
         return redirect()->route('marks.workspace', [...$data, 'exam_subject_id' => $exam_subject->id, 'mode' => 'review'])->with('status', 'Marks reviewed and verified for this subject and section.');
     }
 
-    public function transitionWorkspaceMark(Request $request, StudentMark $student_mark, MarksAccess $access, MarksVerificationService $service)
+    public function bulkTransitionWorkspace(Request $request, ExamSubject $exam_subject, MarksAccess $access, MarksVerificationService $service)
     {
         $data = $request->validate([
             'academic_year_id' => 'required|integer|min:1',
             'class_id' => 'required|integer|min:1',
             'section_id' => 'required|integer|min:1',
             'exam_id' => 'required|integer|min:1',
-            'exam_subject_id' => 'required|integer|min:1',
             'action' => 'required|in:lock,unlock',
-            'version' => 'required|integer|min:1',
+            'mark_ids' => 'required|array|min:1|max:500',
+            'mark_ids.*' => 'required|integer|min:1|distinct',
+            'versions' => 'required|array',
+            'versions.*' => 'required|integer|min:1',
             'reason' => 'required_if:action,unlock|nullable|string|max:1000',
         ]);
-        $student_mark->loadMissing(['examSubject', 'enrollment']);
         abort_unless(
-            (int) $student_mark->academic_year_id === (int) $data['academic_year_id']
-            && (int) $student_mark->class_id === (int) $data['class_id']
-            && (int) $student_mark->exam_id === (int) $data['exam_id']
-            && (int) $student_mark->exam_subject_id === (int) $data['exam_subject_id']
-            && (int) $student_mark->enrollment->section_id === (int) $data['section_id'],
+            (int) $exam_subject->academic_year_id === (int) $data['academic_year_id']
+            && (int) $exam_subject->class_id === (int) $data['class_id']
+            && (int) $exam_subject->exam_id === (int) $data['exam_id'],
             404
         );
-        $access->authorize($request->user(), $student_mark->examSubject, (int) $data['section_id']);
-        $service->transition($request->user(), $student_mark, $data);
+        $section = Section::where('class_id', $exam_subject->class_id)->findOrFail($data['section_id']);
+        $access->authorize($request->user(), $exam_subject, $section->id);
+
+        $ids = array_map('intval', $data['mark_ids']);
+        $marks = StudentMark::with('enrollment')->where('exam_subject_id', $exam_subject->id)->whereIn('id', $ids)->get()->keyBy('id');
+        abort_unless($marks->count() === count($ids), 404);
+
+        $versions = [];
+        foreach ($ids as $id) {
+            abort_unless((int) $marks->get($id)->enrollment->section_id === (int) $section->id, 404);
+            if (! isset($data['versions'][$id])) {
+                throw ValidationException::withMessages(['mark_ids' => 'A selected mark changed. Reload the roster and select it again.']);
+            }
+            $versions[$id] = $data['versions'][$id];
+        }
+
+        $count = $service->transitionMany($request->user(), $versions, $data['action'], $data['reason'] ?? null);
+        $message = $data['action'] === 'lock'
+            ? $count.' student marks locked.'
+            : $count.' student marks unlocked and returned to draft.';
 
         return redirect()->route('marks.workspace', [
             'academic_year_id' => $data['academic_year_id'],
             'class_id' => $data['class_id'],
             'section_id' => $data['section_id'],
             'exam_id' => $data['exam_id'],
-            'exam_subject_id' => $data['exam_subject_id'],
+            'exam_subject_id' => $exam_subject->id,
             'mode' => 'review',
-        ])->with('status', $data['action'] === 'lock' ? 'Marks locked.' : 'Marks unlocked and returned to draft.');
+        ])->with('status', $message);
     }
 }
