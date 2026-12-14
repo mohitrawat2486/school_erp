@@ -100,25 +100,25 @@
                 </form>
             @endif
             @if($mode==='review' && $canEdit)<a class="marks-back-edit" href="{{ route('marks.workspace',['academic_year_id'=>$year->id,'class_id'=>$class->id,'section_id'=>$section->id,'exam_id'=>$exam->id,'exam_subject_id'=>$subject->id,'mode'=>'edit']) }}">Back to Edit Marks</a>@endif
-            @if($mode==='review' && $canVerify && !$allVerified)
-                <form id="marks-section-verification" method="POST" action="{{ route('marks.workspace.verify',$subject) }}" class="marks-verification-card {{ $readyToVerify ? '' : 'is-blocked' }}" data-verify-form>
+            @if($mode==='review' && $canVerify && !$examAllVerified)
+                <form id="marks-section-verification" method="POST" action="{{ route('marks.workspace.verify-all') }}" class="marks-verification-card {{ $examReadyToVerify ? '' : 'is-blocked' }}" data-verify-form>
                     @csrf
                     <input type="hidden" name="academic_year_id" value="{{ $year->id }}"><input type="hidden" name="class_id" value="{{ $class->id }}"><input type="hidden" name="section_id" value="{{ $section->id }}"><input type="hidden" name="exam_id" value="{{ $exam->id }}">
-                    <span class="marks-verification-icon"><x-icon :name="$readyToVerify ? 'check' : 'info'" /></span>
+                    <span class="marks-verification-icon"><x-icon :name="$examReadyToVerify ? 'check' : 'info'" /></span>
                     <div class="marks-verification-copy">
-                        <span class="marks-verification-eyebrow">SECTION VERIFICATION</span>
-                        <strong>{{ $readyToVerify ? 'Ready to verify this roster' : 'Roster needs attention' }}</strong>
-                        <p>{{ $readyToVerify ? 'This will verify and submit marks for every student in '.$class->name.' · '.$section->name.'.' : 'Every active student needs a submitted mark. Complete draft or missing entries before verification.' }}</p>
-                        <small>{{ $roster->count() }} students · Not Evaluated entries remain flagged and block result calculation.</small>
+                        <span class="marks-verification-eyebrow">EXAM BULK VERIFICATION</span>
+                        <strong>{{ $examReadyToVerify ? 'Ready to verify all subjects' : 'Subject rosters need attention' }}</strong>
+                        <p>{{ $examReadyToVerify ? 'This verifies submitted marks for every subject and every student in '.$class->name.' · '.$section->name.'.' : 'Every active student needs submitted marks for every subject before bulk verification.' }}</p>
+                        <small>{{ $subjects->count() }} subjects · {{ $roster->count() }} students.</small>
                     </div>
-                    <button type="submit" class="marks-verification-submit" @disabled(!$readyToVerify)>
-                        @if($readyToVerify)<x-icon name="check" /> Verify &amp; submit <span>{{ $roster->count() }}</span>@else Complete roster first @endif
+                    <button type="submit" class="marks-verification-submit" @disabled(!$examReadyToVerify)>
+                        @if($examReadyToVerify)<x-icon name="check" /> Verify all subjects <span>{{ $subjects->count() }}</span>@else Complete all subjects first @endif
                     </button>
                 </form>
-            @elseif($mode==='review' && $allVerified)
+            @elseif($mode==='review' && $examAllVerified)
                 <div class="marks-verification-card is-complete">
                     <span class="marks-verification-icon"><x-icon name="check" /></span>
-                    <div class="marks-verification-copy"><span class="marks-verification-eyebrow">ROSTER VERIFIED</span><strong>{{ $subject->subject->name }} · {{ $class->name }} · {{ $section->name }}</strong><p>Marks are verified and submitted for all {{ $roster->count() }} students.</p></div>
+                    <div class="marks-verification-copy"><span class="marks-verification-eyebrow">EXAM VERIFIED</span><strong>{{ $class->name }} · {{ $section->name }} · {{ $exam->name }}</strong><p>All subjects are verified for all {{ $roster->count() }} students.</p></div>
                     @if($nextSubject)<a class="marks-next-subject" href="{{ route('marks.workspace',['academic_year_id'=>$year->id,'class_id'=>$class->id,'section_id'=>$section->id,'exam_id'=>$exam->id,'exam_subject_id'=>$nextSubject->id,'mode'=>'edit']) }}">Next subject <span>{{ $nextSubject->subject->name }}</span><x-icon name="chevron-right" /></a>@else<span class="marks-all-reviewed">All subjects reviewed</span>@endif
                 </div>
             @endif

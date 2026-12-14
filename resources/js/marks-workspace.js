@@ -1,15 +1,51 @@
 const contextForm = document.querySelector('[data-marks-context-form]');
 let marksWorkspaceDirty = false;
+const marksDialog = document.querySelector('[data-marks-dialog]');
+const marksDialogTitle = marksDialog?.querySelector('[data-dialog-title]');
+const marksDialogMessage = marksDialog?.querySelector('[data-dialog-message]');
+const marksDialogConfirm = marksDialog?.querySelector('[data-dialog-confirm]');
+const marksDialogCancel = marksDialog?.querySelector('[data-dialog-cancel]');
+const confirmedForms = new WeakSet();
+
+const showMarksDialog = ({title, message, confirmLabel = 'Continue', cancelLabel = 'Cancel', alertOnly = false}) => new Promise((resolve) => {
+    if (!marksDialog) { resolve(false); return; }
+    marksDialogTitle.textContent = title;
+    marksDialogMessage.textContent = message;
+    marksDialogConfirm.textContent = confirmLabel;
+    marksDialogCancel.textContent = cancelLabel;
+    marksDialogCancel.hidden = alertOnly;
+    marksDialog.returnValue = '';
+    marksDialog.addEventListener('close', () => resolve(marksDialog.returnValue === 'confirm'), {once: true});
+    marksDialog.showModal();
+    marksDialogConfirm.focus();
+});
+
+const confirmMarksForm = (form, event, options) => {
+    if (confirmedForms.has(form)) { confirmedForms.delete(form); return; }
+    event.preventDefault();
+    showMarksDialog(options).then((confirmed) => {
+        if (!confirmed) return;
+        confirmedForms.add(form);
+        form.requestSubmit(event.submitter ?? undefined);
+    });
+};
+
+marksDialogConfirm?.addEventListener('click', () => marksDialog.close('confirm'));
+marksDialogCancel?.addEventListener('click', () => marksDialog.close('cancel'));
+marksDialog?.addEventListener('click', (event) => { if (event.target === marksDialog) marksDialog.close('cancel'); });
 
 if (contextForm) {
     const selects = [...contextForm.querySelectorAll('[data-context-select]')];
     const previous = new Map(selects.map((select) => [select, select.value]));
     const descendants = {year: ['class', 'section', 'assessment'], class: ['section', 'assessment'], section: [], assessment: []};
 
-    selects.forEach((select) => select.addEventListener('change', () => {
-        if (marksWorkspaceDirty && !window.confirm('Marks have not been saved. Leave this page without saving?')) {
+    selects.forEach((select) => select.addEventListener('change', async () => {
+        const selectedValue = select.value;
+        if (marksWorkspaceDirty) {
             select.value = previous.get(select);
-            return;
+            const leave = await showMarksDialog({title:'Discard unsaved marks?',message:'Your grid has unsaved changes. Leave this assessment without saving them?',confirmLabel:'Discard changes'});
+            if (!leave) return;
+            select.value = selectedValue;
         }
         marksWorkspaceDirty = false;
         const level = select.dataset.level;
@@ -128,6 +164,75 @@ let syncBulkToolbar = () => {};
 
 const bulkForm = document.querySelector('[data-bulk-marks-form]');
 
+const gridForm = document.querySelector('.marks-grid-form');
+if (gridForm) {
+    const updateGridSubject = (rowIndex, subjectId, rowElement = null) => {
+        const row = rowElement ?? gridForm.querySelectorAll('tbody tr')[Number(rowIndex)];
+        const cell = row?.querySelector(`[data-mark-total][data-grid-subject="${subjectId}"]`);
+        const fields = [...(row?.querySelectorAll(`[data-mark-input][data-grid-subject="${subjectId}"]`) ?? [])];
+        const absent = cell?.querySelector(`[data-grid-absent="${subjectId}"]`);
+        const ne = cell?.querySelector(`[data-grid-ne="${subjectId}"]`);
+        fields.forEach((field) => { field.disabled = !!(absent?.checked || ne?.checked); });
+        const hiddenAbsent = cell?.querySelector(`[data-grid-absent-value="${subjectId}"]`);
+        const hiddenNe = cell?.querySelector(`[data-grid-ne-value="${subjectId}"]`);
+        if (hiddenAbsent) hiddenAbsent.value = absent?.checked ? '1' : '0';
+        if (hiddenNe) hiddenNe.value = ne?.checked ? '1' : '0';
+        if (!cell) return;
+        if (absent?.checked) { cell.firstChild.textContent = 'AB'; return; }
+        if (ne?.checked) { cell.firstChild.textContent = 'NE'; return; }
+        const vals = fields.map((field) => field.value.trim());
+        if (vals.some((value) => value === '')) { cell.firstChild.textContent = '—'; return; }
+        const numbers = fields.map((field) => Number(field.value));
+        if (numbers.some((value, i) => !Number.isFinite(value) || value < 0 || value > Number(fields[i].dataset.max))) { cell.firstChild.textContent = 'Check marks'; return; }
+        const total = numbers.reduce((sum, n) => sum + n, 0);
+        cell.firstChild.textContent = Number.isInteger(total) ? String(total) : total.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    };
+    gridForm.querySelectorAll('[data-mark-input]').forEach((field) => {
+        field.addEventListener('input', () => {
+            marksWorkspaceDirty = true;
+            const value = field.value.trim();
+            const valid = value === '' || (/^\d{1,4}(?:\.\d{0,2})?$/.test(value) && Number(value) <= Number(field.dataset.max));
+            field.setAttribute('aria-invalid', String(!valid));
+            const feedback = field.parentElement.querySelector('[data-field-feedback]');
+            if (feedback) { feedback.hidden = valid; feedback.textContent = valid ? '' : `Enter a mark from 0 to ${field.dataset.max}, with up to 2 decimals.`; }
+            const state = gridForm.querySelector('[data-save-state]');
+            if (state) state.textContent = 'Unsaved changes';
+            updateGridSubject(field.dataset.gridIndex, field.dataset.gridSubject);
+        });
+        field.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            const target = gridForm.querySelector(`[data-mark-input][data-grid-subject="${field.dataset.gridSubject}"][data-grid-index="${Number(field.dataset.gridIndex) + 1}"]`);
+            target?.focus();
+        });
+    });
+    gridForm.querySelectorAll('[data-grid-absent],[data-grid-ne]').forEach((toggle) => toggle.addEventListener('change', () => {
+        const subjectId = toggle.dataset.gridAbsent ?? toggle.dataset.gridNe;
+        const cell = toggle.closest('[data-mark-total]');
+        const sibling = cell?.querySelector(toggle.hasAttribute('data-grid-absent') ? `[data-grid-ne="${subjectId}"]` : `[data-grid-absent="${subjectId}"]`);
+        if (toggle.checked && sibling) sibling.checked = false;
+        marksWorkspaceDirty = true;
+        const state = gridForm.querySelector('[data-save-state]');
+        if (state) state.textContent = 'Unsaved changes';
+        updateGridSubject(null, subjectId, toggle.closest('tr'));
+    }));
+    gridForm.addEventListener('submit', (event) => {
+        const invalid = gridForm.querySelector('[data-mark-input][aria-invalid="true"]');
+        if (invalid) { event.preventDefault(); invalid.focus(); return; }
+        if (event.submitter?.value === 'submit') {
+            const incomplete = [...gridForm.querySelectorAll('[data-mark-input]')].find((field) => !field.disabled && !field.value.trim());
+            if (incomplete) {
+                event.preventDefault();
+                showMarksDialog({title:'Marks still need attention',message:'Complete every subject mark, or mark the student absent or not evaluated, before submitting.',confirmLabel:'Got it',alertOnly:true}).then(() => incomplete.focus());
+                return;
+            }
+        }
+        marksWorkspaceDirty = false;
+        const state = gridForm.querySelector('[data-save-state]');
+        if (state) state.textContent = 'Saving all subjects…';
+    });
+}
+
 if (bulkForm) {
     const actionSelect = bulkForm.querySelector('[data-bulk-action]');
     const checks = [...document.querySelectorAll('[data-bulk-mark]')];
@@ -175,8 +280,8 @@ if (bulkForm) {
             return;
         }
         const action = actionSelect.value;
-        const actionLabel = action === 'lock' ? 'lock' : 'unlock';
-        if (!window.confirm(`Are you sure you want to ${actionLabel} marks for ${selected.length} selected student${selected.length === 1 ? '' : 's'}?`)) event.preventDefault();
+        const verb = action === 'lock' ? 'lock' : 'unlock';
+        confirmMarksForm(bulkForm, event, {title:`${verb === 'lock' ? 'Lock' : 'Unlock'} selected marks?`,message:`${verb === 'lock' ? 'Lock' : 'Unlock'} ${selected.length} selected mark${selected.length === 1 ? '' : 's'} across this assessment?${action === 'unlock' ? ' They will return to draft for correction.' : ''}`,confirmLabel:action === 'lock' ? 'Lock marks' : 'Unlock marks'});
     });
     syncBulkToolbar();
 }
@@ -197,7 +302,14 @@ document.querySelectorAll('[data-mark-filter]').forEach((button) => button.addEv
 }));
 
 document.querySelectorAll('[data-verify-form]').forEach((verifyForm) => verifyForm.addEventListener('submit', (event) => {
-    if (!window.confirm('Verify and submit the marks for this subject and section?')) event.preventDefault();
+    confirmMarksForm(verifyForm, event, {title:'Verify all subject marks?',message:'This verifies submitted marks for every subject and student in the selected section.',confirmLabel:'Verify all marks'});
+}));
+
+document.querySelectorAll('.marks-workspace a').forEach((link) => link.addEventListener('click', async (event) => {
+    if (!marksWorkspaceDirty || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
+    event.preventDefault();
+    const leave = await showMarksDialog({title:'Discard unsaved marks?',message:'Your grid has unsaved changes. Leave this page without saving them?',confirmLabel:'Discard changes'});
+    if (leave) { marksWorkspaceDirty = false; window.location.assign(link.href); }
 }));
 
 document.querySelector('[data-problem-link]')?.addEventListener('click', () => {

@@ -2,6 +2,20 @@
 (function(){
  const page=location.pathname.split('/').pop()||'index.html';
  const toast=(m)=>{let x=document.createElement('div');x.className='toast';x.textContent=m;document.body.appendChild(x);setTimeout(()=>x.remove(),2600)};
+ const messageDialog=(message,title='Notice')=>{
+   const backdrop=document.createElement('div');backdrop.className='modal-backdrop proto-message-backdrop';
+   const box=document.createElement('section');box.className='proto-modal proto-message-dialog';box.setAttribute('role','alertdialog');box.setAttribute('aria-modal','true');
+   const icon=document.createElement('span');icon.className='proto-message-icon';icon.textContent='i';
+   const heading=document.createElement('h2');heading.textContent=title;
+   const copy=document.createElement('p');copy.className='muted';copy.textContent=message;
+   const actions=document.createElement('div');actions.className='modal-actions';
+   const close=document.createElement('button');close.type='button';close.className='btn btn-primary';close.textContent='Got it';
+   const dismiss=()=>{backdrop.remove();document.removeEventListener('keydown',onKey);};
+   const onKey=(event)=>{if(event.key==='Escape')dismiss();};
+   close.addEventListener('click',dismiss);backdrop.addEventListener('click',(event)=>{if(event.target===backdrop)dismiss();});
+   actions.append(close);box.append(icon,heading,copy,actions);backdrop.append(box);document.body.append(backdrop);
+   document.addEventListener('keydown',onKey);close.focus();
+ };
  const modal=(title,body,ok='Save')=>{
    let b=document.createElement('div');b.className='modal-backdrop';
    b.innerHTML=`<div class="proto-modal"><h2>${title}</h2>${body}<div class="modal-actions"><button class="btn btn-light" data-close>Cancel</button><button class="btn btn-primary" data-ok>${ok}</button></div></div>`;
@@ -27,5 +41,5 @@
    else if(t.includes('download')) toast('Template download demonstrated');
    else toast(btn.textContent.trim()+' action completed in prototype');
  });
- window.protoToast=toast; window.protoModal=modal;
+ window.protoToast=toast; window.protoModal=modal; window.protoDialog=messageDialog;
 })();

@@ -122,4 +122,16 @@ class MarksEntryService
             }
         });
     }
+
+    public function saveExamGrid(User $actor, Exam $exam, Section $section, array $subjects, array $data): void
+    {
+        Validator::make($data, ['action'=>'required|in:draft,submit','subjects'=>'required|array|min:1|max:100','subjects.*'=>'array','subjects.*.rows'=>'sometimes|array|min:1|max:100'])->validate();
+        DB::transaction(function () use ($actor, $exam, $section, $subjects, $data) {
+            foreach ($subjects as $subject) {
+                $rows = $data['subjects'][$subject->id]['rows'] ?? [];
+                if ($rows === []) continue;
+                $this->save($actor, $subject, $section, ['action'=>$data['action'],'rows'=>$rows], 100);
+            }
+        });
+    }
 }

@@ -134,7 +134,7 @@ class MarksVerificationService
             'reason' => $reason,
         ], [
             'action' => 'required|in:lock,unlock',
-            'versions' => 'required|array|min:1|max:500',
+            'versions' => 'required|array|min:1|max:5000',
             'versions.*' => 'required|integer|min:1',
             'reason' => ['required_if:action,unlock', 'nullable', 'string', 'max:1000'],
         ])->validate();

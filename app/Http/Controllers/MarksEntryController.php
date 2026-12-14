@@ -93,11 +93,13 @@ class MarksEntryController extends Controller
         $requestedSubjectId = $section ? $subject?->id : $subjectOptions->firstWhere('id', (int) ($filters['exam_subject_id'] ?? 0))?->id;
         $roster = collect();
         $marks = collect();
+        $marksBySubject = collect();
         $subjectProgress = [];
         if ($subject && $section) {
             $access->authorize($request->user(), $subject, $section->id);
             $roster = $service->roster($subject, $section)->orderBy('roll_number')->get();
-            $marks = StudentMark::where('exam_subject_id', $subject->id)->whereIn('enrollment_id', $roster->pluck('id'))->get()->keyBy('enrollment_id');
+            $marksBySubject = StudentMark::whereIn('exam_subject_id', $subjects->pluck('id'))->whereIn('enrollment_id', $roster->pluck('id'))->get()->groupBy('exam_subject_id')->map(fn ($rows) => $rows->keyBy('enrollment_id'));
+            $marks = $marksBySubject->get($subject->id, collect());
         }
         if ($subjects->isNotEmpty() && $section) {
             $allSubjectMarks = StudentMark::whereIn('exam_subject_id', $subjects->pluck('id'))->whereIn('enrollment_id', $roster->pluck('id'))->get()->groupBy('exam_subject_id');
@@ -124,8 +126,19 @@ class MarksEntryController extends Controller
         $readyToVerify = $roster->isNotEmpty() && $canVerify && $summary['incomplete'] === 0
             && $roster->every(fn ($enrollment) => in_array($marks->get($enrollment->id)?->status?->value, ['SUBMITTED', 'VERIFIED'], true));
         $allVerified = $roster->isNotEmpty() && $roster->every(fn ($enrollment) => in_array($marks->get($enrollment->id)?->status?->value, ['VERIFIED', 'LOCKED'], true));
+        $examMarks = ($subjects->isNotEmpty() && $section) ? StudentMark::whereIn('exam_subject_id', $subjects->pluck('id'))->whereIn('enrollment_id', $roster->pluck('id'))->get()->groupBy('exam_subject_id') : collect();
+        $examReadyToVerify = $subjects->isNotEmpty() && $roster->isNotEmpty() && $request->user()->can('marks.verify') && ($access->elevated($request->user()) || $subjects->every(fn ($option) => $access->canVerifySection($request->user(), $option, $section))) && $subjects->every(function ($option) use ($examMarks, $roster) {
+            $rows = $examMarks->get($option->id, collect())->keyBy('enrollment_id');
+            return $roster->every(fn ($enrollment) => in_array($rows->get($enrollment->id)?->status?->value, ['SUBMITTED', 'VERIFIED'], true));
+        });
+        $examAllVerified = $subjects->isNotEmpty() && $roster->isNotEmpty() && $subjects->every(function ($option) use ($examMarks, $roster) {
+            $rows = $examMarks->get($option->id, collect())->keyBy('enrollment_id');
+            return $roster->every(fn ($enrollment) => in_array($rows->get($enrollment->id)?->status?->value, ['VERIFIED', 'LOCKED'], true));
+        });
+        $examCanVerify = $subjects->isNotEmpty() && $request->user()->can('marks.verify') && ($access->elevated($request->user()) || $subjects->every(fn ($option) => $service->writable($option) && $access->canVerifySection($request->user(), $option, $section)));
 
-        return view('marks.workspace', compact('years', 'year', 'classes', 'class', 'sections', 'section', 'assessments', 'exam', 'subjects', 'subject', 'requestedSubjectId', 'roster', 'marks', 'writable', 'selectedState', 'mode', 'canEdit', 'canVerify', 'summary', 'readyToVerify', 'allVerified', 'subjectProgress'));
+        $canEditSubjects = $subjects->mapWithKeys(fn ($option) => [$option->id => $service->writable($option) && $request->user()->can('marks.enter') && $access->canEnterSection($request->user(), $option, $section)]);
+        return view('marks.grid-workspace', compact('years', 'year', 'classes', 'class', 'sections', 'section', 'assessments', 'exam', 'subjects', 'subject', 'requestedSubjectId', 'roster', 'marks', 'marksBySubject', 'writable', 'selectedState', 'mode', 'canEdit', 'canVerify', 'summary', 'readyToVerify', 'allVerified', 'subjectProgress', 'examReadyToVerify', 'examAllVerified', 'examCanVerify', 'canEditSubjects'));
     }
 
     public function show(Request $request, ExamSubject $exam_subject, MarksAccess $access, MarksEntryService $service)
@@ -164,6 +177,23 @@ class MarksEntryController extends Controller
         return back()->with('status', $data['action'] === 'submit' ? 'Marks submitted for this subject and section.' : 'Marks draft saved for this subject and section.');
     }
 
+    public function saveExamGrid(Request $request, MarksAccess $access, MarksEntryService $service)
+    {
+        $data = $request->validate(['academic_year_id'=>'required|integer|min:1','class_id'=>'required|integer|min:1','section_id'=>'required|integer|min:1','exam_id'=>'required|integer|min:1','action'=>'required|in:draft,submit','subjects'=>'required|array|min:1|max:100']);
+        $exam = Exam::where('academic_year_id',$data['academic_year_id'])->where('class_id',$data['class_id'])->findOrFail($data['exam_id']);
+        $section = Section::where('class_id',$exam->class_id)->findOrFail($data['section_id']);
+        $subjects = $access->subjects($request->user())->with(['exam.academicYear','exam.schoolClass','exam.examTerm','classSubject','subject'])->where('exam_id',$exam->id)->get()->filter(function ($option) use ($access,$request,$section) {
+            try { $access->authorize($request->user(),$option,$section->id); return true; }
+            catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) { if ($exception->getStatusCode()!==403) throw $exception; return false; }
+        })->values();
+        $expected = $subjects->pluck('id')->map(fn ($id)=>(string)$id)->sort()->values()->all();
+        $received = collect(array_keys($data['subjects']))->map(fn ($id)=>(string)$id)->sort()->values()->all();
+        abort_unless($expected === $received && $subjects->isNotEmpty(),403);
+        foreach ($subjects as $subject) $access->authorize($request->user(),$subject,$section->id);
+        $service->saveExamGrid($request->user(),$exam,$section,$subjects,$data);
+        return redirect()->route('marks.workspace', ['academic_year_id'=>$exam->academic_year_id,'class_id'=>$exam->class_id,'section_id'=>$section->id,'exam_id'=>$exam->id,'mode'=>'edit'])->with('status',$data['action']==='submit'?'Marks submitted for all subjects.':'Marks saved for all subjects.');
+    }
+
     public function verifyWorkspace(Request $request, ExamSubject $exam_subject, MarksVerificationService $service)
     {
         $data = $request->validate(['section_id' => 'required|integer|min:1', 'academic_year_id' => 'required|integer|min:1', 'class_id' => 'required|integer|min:1', 'exam_id' => 'required|integer|min:1']);
@@ -174,6 +204,22 @@ class MarksEntryController extends Controller
         return redirect()->route('marks.workspace', [...$data, 'exam_subject_id' => $exam_subject->id, 'mode' => 'review'])->with('status', 'Marks reviewed and verified for this subject and section.');
     }
 
+    public function verifyExamWorkspace(Request $request, MarksAccess $access, MarksVerificationService $service)
+    {
+        $data = $request->validate(['section_id'=>'required|integer|min:1','academic_year_id'=>'required|integer|min:1','class_id'=>'required|integer|min:1','exam_id'=>'required|integer|min:1']);
+        $section = Section::where('class_id',$data['class_id'])->findOrFail($data['section_id']);
+        $subjects = $access->subjects($request->user())->where('academic_year_id',$data['academic_year_id'])->where('class_id',$data['class_id'])->where('exam_id',$data['exam_id'])->with(['exam.academicYear','exam.schoolClass','exam.examTerm','classSubject','subject'])->get()->filter(function ($option) use ($access,$request,$section) {
+            try { $access->authorize($request->user(),$option,$section->id); return true; }
+            catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) { if ($exception->getStatusCode()!==403) throw $exception; return false; }
+        })->values();
+        abort_if($subjects->isEmpty(),404);
+        abort_unless($request->user()->can('marks.verify') && ($access->elevated($request->user()) || $subjects->every(fn ($option) => $access->canVerifySection($request->user(), $option, $section))),403);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($subjects,$section,$access,$request,$service) {
+            foreach ($subjects as $subject) { $access->authorize($request->user(),$subject,$section->id); $service->verifySection($request->user(),$subject,$section); }
+        });
+        return redirect()->route('marks.workspace',$data+['mode'=>'review'])->with('status','Marks verified for every subject in this section and assessment.');
+    }
+
     public function bulkTransitionWorkspace(Request $request, ExamSubject $exam_subject, MarksAccess $access, MarksVerificationService $service)
     {
         $data = $request->validate([
@@ -182,7 +228,7 @@ class MarksEntryController extends Controller
             'section_id' => 'required|integer|min:1',
             'exam_id' => 'required|integer|min:1',
             'action' => 'required|in:lock,unlock',
-            'mark_ids' => 'required|array|min:1|max:500',
+            'mark_ids' => 'required|array|min:1|max:5000',
             'mark_ids.*' => 'required|integer|min:1|distinct',
             'versions' => 'required|array',
             'versions.*' => 'required|integer|min:1',
@@ -198,12 +244,14 @@ class MarksEntryController extends Controller
         $access->authorize($request->user(), $exam_subject, $section->id);
 
         $ids = array_map('intval', $data['mark_ids']);
-        $marks = StudentMark::with('enrollment')->where('exam_subject_id', $exam_subject->id)->whereIn('id', $ids)->get()->keyBy('id');
+        $marks = StudentMark::with(['enrollment','examSubject'])->whereIn('id', $ids)->where('exam_id',$data['exam_id'])->get()->keyBy('id');
         abort_unless($marks->count() === count($ids), 404);
 
         $versions = [];
         foreach ($ids as $id) {
             abort_unless((int) $marks->get($id)->enrollment->section_id === (int) $section->id, 404);
+            abort_unless((int)$marks->get($id)->examSubject->academic_year_id===(int)$data['academic_year_id'] && (int)$marks->get($id)->examSubject->class_id===(int)$data['class_id'],404);
+            $access->authorize($request->user(),$marks->get($id)->examSubject,$section->id);
             if (! isset($data['versions'][$id])) {
                 throw ValidationException::withMessages(['mark_ids' => 'A selected mark changed. Reload the roster and select it again.']);
             }
