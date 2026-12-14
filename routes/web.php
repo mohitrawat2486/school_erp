@@ -118,13 +118,13 @@ Route::middleware('auth')->group(function () {
             Route::get('/select', [MarksEntryController::class, 'select'])->name('marks.select');
             Route::get('/workspace', [MarksEntryController::class, 'workspace'])->name('marks.workspace');
             Route::get('/workspace/verify-all', [MarksEntryController::class, 'verifyExamWorkspaceLanding'])->name('marks.workspace.verify-all.landing');
-            Route::post('/workspace/grid', [MarksEntryController::class, 'saveExamGrid'])->name('marks.workspace.grid-store');
-            Route::post('/workspace/{exam_subject}', [MarksEntryController::class, 'saveWorkspace'])->name('marks.workspace.store');
-            Route::post('/workspace/{exam_subject}/verify', [MarksEntryController::class, 'verifyWorkspace'])->name('marks.workspace.verify');
             Route::post('/workspace/verify-all', [MarksEntryController::class, 'verifyExamWorkspace'])->name('marks.workspace.verify-all');
-            Route::post('/workspace/{exam_subject}/bulk-transition', [MarksEntryController::class, 'bulkTransitionWorkspace'])->name('marks.workspace.bulk-transition');
-            Route::get('/{exam_subject}', [MarksEntryController::class, 'show'])->name('marks.show');
-            Route::post('/{exam_subject}', [MarksEntryController::class, 'store'])->name('marks.store');
+            Route::post('/workspace/grid', [MarksEntryController::class, 'saveExamGrid'])->name('marks.workspace.grid-store');
+            Route::post('/workspace/{exam_subject}', [MarksEntryController::class, 'saveWorkspace'])->whereNumber('exam_subject')->name('marks.workspace.store');
+            Route::post('/workspace/{exam_subject}/verify', [MarksEntryController::class, 'verifyWorkspace'])->whereNumber('exam_subject')->name('marks.workspace.verify');
+            Route::post('/workspace/{exam_subject}/bulk-transition', [MarksEntryController::class, 'bulkTransitionWorkspace'])->whereNumber('exam_subject')->name('marks.workspace.bulk-transition');
+            Route::get('/{exam_subject}', [MarksEntryController::class, 'show'])->whereNumber('exam_subject')->name('marks.show');
+            Route::post('/{exam_subject}', [MarksEntryController::class, 'store'])->whereNumber('exam_subject')->name('marks.store');
         });
         Route::prefix('examinations')->middleware('can:exam.view')->group(function () {
             Route::get('assessment-plans/setup-options', [AssessmentPlanController::class, 'options'])->name('assessment-plans.options');
