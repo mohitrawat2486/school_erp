@@ -19,7 +19,7 @@ class ClassResultDirectory
 
     public function validate(array $data, bool $required = true): array
     {
-        $rules = ['q' => 'nullable|string|max:100', 'result_status' => ['nullable', Rule::in(['PASS', 'FAIL'])]];
+        $rules = ['q' => 'nullable|string|max:100', 'report_type' => ['nullable', Rule::in(['individual', 'class_marksheet'])], 'result_status' => ['nullable', Rule::in(['PASS', 'FAIL'])]];
         foreach (self::CONTEXT as $f) {
             $rules[$f] = ($required && $f !== 'section_id' ? 'required' : 'nullable').'|integer|min:1';
         }
@@ -41,6 +41,15 @@ class ClassResultDirectory
         }
 
         return $filters;
+    }
+
+    public function contexts()
+    {
+        return $this->base()->select(['academic_year_id', 'exam_id', 'class_id', 'section_id'])
+            ->selectRaw('MIN(academic_year_name) as academic_year_name, MIN(exam_name) as exam_name, MIN(class_name) as class_name, MIN(section_name) as section_name')
+            ->groupBy('academic_year_id', 'exam_id', 'class_id', 'section_id')
+            ->orderByRaw('MIN(class_name)')->orderByRaw('MIN(academic_year_name)')->orderByRaw('MIN(exam_name)')->orderBy('section_id')
+            ->get();
     }
 
     public function query(array $filters, bool $classOnly = false): Builder

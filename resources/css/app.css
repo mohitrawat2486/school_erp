@@ -1414,6 +1414,47 @@ html.employee-preview-open, html.teacher-preview-open { overflow: hidden; }
 .marks-dialog-confirm:hover { background:#6f2820; }
 @keyframes marks-dialog-enter { from { opacity:0; transform:translateY(6px) scale(.985); } to { opacity:1; transform:none; } }
 @media(max-width:480px) { .marks-feedback-dialog { padding:1rem; }.marks-feedback-dialog[open] { grid-template-columns:2.2rem 1fr; gap:.7rem; }.marks-feedback-icon { width:2.15rem; height:2.15rem; }.marks-feedback-actions { grid-column:1 / -1; }.marks-feedback-actions button { flex:1; } }
+.marksheet-page-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; margin:0 0 1.15rem; }
+.marksheet-page-heading h1 { margin:.28rem 0 .2rem; color:#192f3b; font-size:1.75rem; font-weight:750; letter-spacing:-.04em; }
+.marksheet-page-heading p:last-child { margin:0; color:#71808a; font-size:.78rem; }
+.marksheet-eyebrow { display:block; color:#8b2f24; font-size:.59rem; font-weight:850; letter-spacing:.14em; }
+.marksheet-back-link { display:inline-flex; align-items:center; gap:.3rem; color:#8b2f24; font-size:.72rem; font-weight:750; text-decoration:none; }
+.marksheet-back-link svg { width:1rem; height:1rem; }
+.marksheet-criteria { overflow:hidden; border:1px solid #dfe4e7; border-radius:.85rem; background:#fff; box-shadow:0 4px 14px #172b380a; }
+.marksheet-criteria-title { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.2rem; border-bottom:1px solid #e7ebee; }
+.marksheet-criteria-title h2 { margin:.18rem 0 0; color:#233944; font-size:.94rem; font-weight:800; }
+.marksheet-criteria-title p { margin:0; color:#849098; font-size:.66rem; }
+.marksheet-criteria-fields { display:grid; grid-template-columns:minmax(12rem,1.35fr) minmax(13rem,1.2fr) minmax(9rem,.9fr) minmax(12rem,1.2fr) auto; align-items:end; gap:.85rem; padding:1.2rem; }
+.marksheet-field { display:grid; min-width:0; gap:.42rem; }
+.marksheet-field > span { color:#344953; font-size:.7rem; font-weight:750; }
+.marksheet-field select { width:100%; min-height:2.7rem; padding:.55rem 2rem .55rem .75rem; border:1px solid #cfd8dd; border-radius:.5rem; color:#344852; background:#fff; font-size:.72rem; }
+.marksheet-field select:focus { border-color:#f15e1b; outline:0; box-shadow:0 0 0 3px #f15e1b20; }
+.marksheet-search { display:inline-flex; min-height:2.7rem; align-items:center; justify-content:center; gap:.45rem; padding:.6rem 1.15rem; border:1px solid #e9520b; border-radius:.5rem; color:#fff; background:#f15e1b; font-size:.72rem; font-weight:800; cursor:pointer; }
+.marksheet-search:not(:disabled):hover { background:#db4e10; }
+.marksheet-search:disabled { border-color:#e0e4e6; color:#9aa3a8; background:#edf0f1; cursor:not-allowed; }
+.marksheet-search svg { width:1rem; height:1rem; }
+.marksheet-empty-state { display:flex; align-items:center; gap:.85rem; margin-top:1rem; padding:1.2rem; border:1px dashed #dce3e7; border-radius:.8rem; background:#fbfcfc; }
+.marksheet-empty-state > span { display:grid; width:2.5rem; height:2.5rem; flex:none; place-items:center; border-radius:.75rem; color:#8b2f24; background:#fbf1ed; }
+.marksheet-empty-state svg { width:1.2rem; height:1.2rem; }
+.marksheet-empty-state h2 { margin:0; color:#2d424c; font-size:.8rem; font-weight:800; }
+.marksheet-empty-state p { margin:.2rem 0 0; color:#7b8990; font-size:.68rem; }
+.marksheet-results { margin-top:1.1rem; }
+.marksheet-results-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:.8rem; padding:.2rem 0; }
+.marksheet-results-heading h2 { margin:.25rem 0 .16rem; color:#253b46; font-size:1rem; font-weight:800; }
+.marksheet-results-heading p { margin:0; color:#74828a; font-size:.67rem; }
+.marksheet-results-count { display:grid; min-width:4.8rem; padding:.5rem .65rem; border:1px solid #e4e9ec; border-radius:.6rem; background:white; text-align:center; }
+.marksheet-results-count strong { color:#283f4a; font-size:.95rem; }
+.marksheet-results-count span { color:#849098; font-size:.52rem; }
+.marksheet-output-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.5rem; margin-bottom:.7rem; }
+.marksheet-output-actions form { display:flex; flex-wrap:wrap; gap:.5rem; }
+.marksheet-primary-action,.marksheet-secondary-action { display:inline-flex; min-height:2.35rem; align-items:center; justify-content:center; padding:.45rem .75rem; border:1px solid #d7dfe3; border-radius:.48rem; color:#475b65; background:#fff; font-size:.63rem; font-weight:750; text-decoration:none; cursor:pointer; }
+.marksheet-primary-action { border-color:#842f26; color:#fff; background:#842f26; }
+.marksheet-primary-action:hover { background:#70271f; }
+.marksheet-secondary-action:hover { border-color:#b8c4ca; background:#f8fafb; }
+.marksheet-table-form .marksheet-table-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.5rem; padding:1rem 0; }
+.marksheet-table-footer > span { margin-right:auto; color:#78868d; font-size:.62rem; }
+@media(max-width:1050px) { .marksheet-criteria-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }.marksheet-search { align-self:end; } }
+@media(max-width:600px) { .marksheet-page-heading { align-items:flex-start; flex-direction:column; }.marksheet-page-heading h1 { font-size:1.45rem; }.marksheet-criteria-title { align-items:flex-start; flex-direction:column; }.marksheet-criteria-fields { grid-template-columns:1fr; padding:.9rem; }.marksheet-search { width:100%; min-height:2.8rem; }.marksheet-results-heading { align-items:flex-start; }.marksheet-table-footer { align-items:stretch!important; }.marksheet-table-footer > span { width:100%; }.marksheet-table-footer > button { flex:1; } }
 .marks-grid-form .marks-savebar { position:sticky; bottom:0; }
 @media(max-width:700px) { .marks-grid-heading { align-items:flex-start; flex-direction:column; padding:1rem; }.marks-grid-heading .marks-mode-tabs { width:100%; }.marks-grid-summary { gap:.35rem; }.marks-grid-hint { width:100%; margin-left:0; }.marks-grid-scroll { max-height:calc(100vh - 20rem); }.marks-matrix .matrix-student-head,.marks-matrix .matrix-student { width:11rem; min-width:11rem; }.matrix-student strong { font-size:.61rem; } }
 .marks-select-all { display:inline-flex; align-items:center; gap:.4rem; color:#52646e; font-size:.62rem; font-weight:750; cursor:pointer; }

@@ -67,7 +67,7 @@
                 @can('result.view')
                     <p class="sidebar-group-label">Results</p>
                     <x-sidebar-link :href="route('results.index')" :active="request()->routeIs('results.*')" icon="assignment" label="Result Approval" />
-                    <x-sidebar-link :href="route('class-results.index')" :active="request()->routeIs('class-results.*')" icon="classes" label="Class-wise Results" />
+                    <x-sidebar-link :href="route('class-results.index')" :active="request()->routeIs('class-results.*')" icon="classes" label="Generate Marksheet" />
                     @can('result.print')<x-sidebar-link :href="route('report-pdfs.index')" :active="request()->routeIs('report-pdfs.index','report-pdfs.show','report-pdfs.download')" icon="book" label="My PDF Downloads" />@endcan
                 @endcan
                 @if(auth()->user()->can('rbac.view') || auth()->user()->can('audit.view'))
