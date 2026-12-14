@@ -117,6 +117,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/', [MarksEntryController::class, 'index'])->name('marks.index');
             Route::get('/select', [MarksEntryController::class, 'select'])->name('marks.select');
             Route::get('/workspace', [MarksEntryController::class, 'workspace'])->name('marks.workspace');
+            Route::get('/workspace/verify-all', [MarksEntryController::class, 'verifyExamWorkspaceLanding'])->name('marks.workspace.verify-all.landing');
             Route::post('/workspace/grid', [MarksEntryController::class, 'saveExamGrid'])->name('marks.workspace.grid-store');
             Route::post('/workspace/{exam_subject}', [MarksEntryController::class, 'saveWorkspace'])->name('marks.workspace.store');
             Route::post('/workspace/{exam_subject}/verify', [MarksEntryController::class, 'verifyWorkspace'])->name('marks.workspace.verify');

@@ -220,6 +220,19 @@ class MarksEntryController extends Controller
         return redirect()->route('marks.workspace',$data+['mode'=>'review'])->with('status','Marks verified for every subject in this section and assessment.');
     }
 
+    public function verifyExamWorkspaceLanding(Request $request)
+    {
+        $filters = $request->validate([
+            'academic_year_id' => 'nullable|integer|min:1',
+            'class_id' => 'nullable|integer|min:1',
+            'section_id' => 'nullable|integer|min:1',
+            'exam_id' => 'nullable|integer|min:1',
+        ]);
+
+        return redirect()->route('marks.workspace', [...$filters, 'mode' => 'review'])
+            ->with('status', 'Select the class, section, and assessment, then use Verify all subjects to continue.');
+    }
+
     public function bulkTransitionWorkspace(Request $request, ExamSubject $exam_subject, MarksAccess $access, MarksVerificationService $service)
     {
         $data = $request->validate([
