@@ -34,7 +34,7 @@ export function autoMap(headers, fields) {
     const used = new Set();
     return headers.map(header => {
         const field = aliases.get(headerKey(header));
-        if (!field || used.has(field) || (field === 'student_name' && ['first_name', 'middle_name', 'last_name'].some(name => used.has(name))) || (used.has('student_name') && ['first_name', 'middle_name', 'last_name'].includes(field))) return null;
+        if (!field || used.has(field)) return null;
         used.add(field); return field;
     });
 }
@@ -43,10 +43,9 @@ export function mappingErrors(mappings, settings) {
     const fields = mappings.filter(Boolean), errors = [];
     if (!fields.length) errors.push('Map at least one Student field.');
     if (new Set(fields).size !== fields.length) errors.push('Each Student field can only be mapped once.');
-    if (fields.includes('student_name') && fields.some(field => ['first_name', 'middle_name', 'last_name'].includes(field))) errors.push('Use full name or separate name columns, not both.');
     if (!fields.includes('admission_number')) errors.push('Map Admission number.');
     if (!fields.includes('aadhaar_number')) errors.push('Map Aadhaar number.');
-    if (!fields.includes('first_name') && !fields.includes('student_name')) errors.push('Map Student full name or First name.');
+    if (!fields.includes('first_name')) errors.push('Map First name.');
     if (!fields.includes('admission_date') && !settings.admission_date) errors.push('Map Admission date or choose a default admission date.');
     return errors;
 }
@@ -57,7 +56,7 @@ export function localValidation(rows, mappings, fields) {
         mappings.forEach((field, column) => {
             if (!field) return;
             const value = cells[column] || '';
-            const invalid = (fields[field].required && !value) || (field === 'first_name' && !value) || (field === 'student_name' && !value) || (field === 'aadhaar_number' && !/^[0-9]{12}$/.test(value));
+            const invalid = (fields[field].required && !value) || (field === 'first_name' && !value) || (field === 'aadhaar_number' && !/^[0-9]{12}$/.test(value));
             result.fields[field] = {status: invalid ? 'invalid' : value ? 'valid' : 'warning', messages: invalid ? ['Review this required value.'] : value ? [] : ['Empty optional value.'], normalizedValue: value};
             result.values[field] = value;
         });

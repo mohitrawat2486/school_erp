@@ -28,9 +28,7 @@ if (root) {
             const th = element('th'), label = element('label', (node('header').checked ? state.sourceRows[0]?.[column] : '') || `Column ${column + 1}`);
             const select = element('select'); select.id = `import-mapping-${column}`; label.htmlFor = select.id; select.dataset.importMapping = String(column); select.setAttribute('aria-label', `Map column ${column + 1}`); select.append(new Option('Do not import', ''));
             for (const [value, metadata] of Object.entries(config.fields)) {
-                const option = new Option(metadata.label, value); const used = state.columnMappings.includes(value) && value !== field;
-                const nameConflict = (value === 'student_name' && state.columnMappings.some(value => ['first_name', 'middle_name', 'last_name'].includes(value))) || (['first_name', 'middle_name', 'last_name'].includes(value) && state.columnMappings.includes('student_name'));
-                option.disabled = used || nameConflict; select.append(option);
+                select.append(new Option(metadata.label, value));
             }
             select.value = field || ''; select.disabled = state.busy || state.importStatus.done; th.append(label, select); head.append(th);
         });
@@ -108,7 +106,27 @@ if (root) {
     node('header').addEventListener('change', () => parse(false));
     node('clear').addEventListener('click', () => { controller?.abort(); state.serial++; state.sourceRows = []; state.rawRows = []; state.columnMappings = []; state.validationResults = []; state.reviewToken = null; state.checked = false; node('paste-panel').open = true; node('paste').value = ''; node('header').checked = false; node('preview').hidden = true; node('result').hidden = true; node('live').textContent = ''; error([]); stage(1); });
     for (const name of ['date-format', 'admission-date', 'year']) node(name).addEventListener('change', changed);
-    node('grid-head').addEventListener('change', event => { const column = event.target.dataset.importMapping; if (column === undefined) return; state.columnMappings[Number(column)] = event.target.value || null; changed(); state.validationResults = []; renderGrid(); updateSummary(); root.querySelector(`[data-import-mapping="${column}"]`)?.focus(); });
+    node('grid-head').addEventListener('change', event => {
+        const column = event.target.dataset.importMapping;
+        if (column === undefined || state.busy || state.importStatus.done) return;
+        const selectedColumn = Number(column), selectedField = event.target.value || null;
+        const displaced = [];
+        state.columnMappings.forEach((mappedField, index) => {
+            if (index === selectedColumn || !mappedField) return;
+            const duplicate = mappedField === selectedField;
+            if (duplicate) {
+                state.columnMappings[index] = null;
+                displaced.push(index + 1);
+            }
+        });
+        state.columnMappings[selectedColumn] = selectedField;
+        changed();
+        state.validationResults = [];
+        renderGrid();
+        updateSummary();
+        root.querySelector(`[data-import-mapping="${column}"]`)?.focus();
+        if (displaced.length) node('live').textContent = `Mapping moved to Column ${selectedColumn + 1}. Cleared its previous assignment from ${displaced.map(number => `Column ${number}`).join(' and ')}.`;
+    });
     node('grid-body').addEventListener('input', event => { const key = event.target.dataset.importCell; if (!key) return; const [row, column] = key.split(':').map(Number); state.rawRows[row][column] = event.target.value; state.sourceRows = node('header').checked ? [state.sourceRows[0], ...state.rawRows] : state.rawRows; node('paste').value = serialize(state.sourceRows); changed(); });
     node('fill').addEventListener('click', () => { state.rawRows = state.rawRows.map(row => [...row, ...Array(Math.max(0, state.columnMappings.length - row.length)).fill('')]); state.sourceRows = node('header').checked ? [state.sourceRows[0], ...state.rawRows] : state.rawRows; node('paste').value = serialize(state.sourceRows); changed(); renderGrid(); });
     node('validate').addEventListener('click', validate);

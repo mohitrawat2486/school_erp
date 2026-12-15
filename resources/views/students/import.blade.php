@@ -27,7 +27,7 @@
             </section>
             <aside class="import-supported" aria-labelledby="import-supported-heading">
                 <h2 id="import-supported-heading">Supported column titles</h2>
-                <p class="import-paste-description">After pasting, match your columns to these Student fields. Use either first name or full name.</p>
+                <p class="import-paste-description">After pasting, match your columns to these Student fields. Map First name, with Middle name and Last name if available.</p>
                 <div class="import-supported-region" role="region" aria-label="Supported Student columns" tabindex="0">
                     <ul class="import-supported-list">
                         @foreach(collect($importConfig['fields'])->sortByDesc(fn ($field) => $field['required'] ?? false) as $field)
@@ -42,7 +42,7 @@
         </div>
     </details>
     <section class="import-preview" data-import-preview hidden aria-labelledby="import-preview-heading">
-        <div class="import-preview-heading"><div><h2 id="import-preview-heading">Map columns &amp; verify</h2><p>Choose a field above each column. Edit any cell to correct it. Unmapped columns are ignored.</p></div><div class="import-preview-buttons"><button type="button" class="student-cancel" data-import-fill hidden>Fill missing cells with blanks</button><button type="button" class="button-primary" data-import-validate>Validate data</button></div></div>
+        <div class="import-preview-heading"><div><h2 id="import-preview-heading">Map columns &amp; verify</h2><p>Choose a field above each column. A field assigned elsewhere moves to the selected column. Edit any cell to correct it; unmapped columns are ignored.</p></div><div class="import-preview-buttons"><button type="button" class="student-cancel" data-import-fill hidden>Fill missing cells with blanks</button><button type="button" class="button-primary" data-import-validate>Validate data</button></div></div>
         <div class="classes-stats import-stats" data-import-summary aria-label="Validation summary"></div>
         <div class="import-preview-toolbar"><div class="import-row-filters" role="group" aria-label="Filter import rows"><button type="button" data-import-filter="all" aria-pressed="true">Show all</button><button type="button" data-import-filter="valid" aria-pressed="false">✓ Valid</button><button type="button" data-import-filter="warning" aria-pressed="false">! Warnings</button><button type="button" data-import-filter="invalid" aria-pressed="false">× Invalid</button></div><span class="import-legend">✓ Valid · ! Review · × Fix · — Ignored</span></div>
         <div class="import-grid-region" tabindex="0" role="region" aria-label="Editable student import grid"><table class="import-grid"><caption class="sr-only">Pasted rows with column mapping and cell validation messages</caption><thead data-import-grid-head></thead><tbody data-import-grid-body></tbody></table></div>

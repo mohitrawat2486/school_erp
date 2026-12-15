@@ -107,12 +107,6 @@ class StudentImportValidator
                 $row['status'] = 'invalid';
             }
             $data = Arr::only($row['values'], StudentService::FIELDS);
-            if (array_key_exists('student_name', $row['values'])) {
-                $data += $this->name($row['values']['student_name']);
-                if (str_contains($row['values']['student_name'], ' ')) {
-                    $this->message($row, 'student_name', 'warning', 'Split into first name "'.$data['first_name'].'" and last name "'.($data['last_name'] ?? '').'". Review this split.');
-                }
-            }
             $data['admission_date'] = $row['values']['admission_date'] ?? ($settings['admission_date'] ?? null);
             foreach (['admission_date', 'date_of_birth', 'joined_at'] as $field) {
                 if (array_key_exists($field, $row['values'])) {
@@ -137,7 +131,6 @@ class StudentImportValidator
             $data = array_map(fn ($value) => $value === '' ? null : $value, $data);
             $validation = Validator::make($data, StudentRules::rules(checkUnique: false));
             foreach ($validation->errors()->messages() as $field => $messages) {
-                $field = isset($row['values']['student_name']) && in_array($field, ['first_name', 'last_name'], true) ? 'student_name' : $field;
                 foreach ($messages as $message) {
                     $this->message($row, $field, 'invalid', $message);
                 }

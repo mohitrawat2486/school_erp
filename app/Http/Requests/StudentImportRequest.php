@@ -49,16 +49,13 @@ class StudentImportRequest extends FormRequest
             if (count($mapped) !== count(array_unique($mapped))) {
                 $validator->errors()->add('mappings', 'Each Student field can only be mapped once.');
             }
-            if (in_array('student_name', $mapped, true) && array_intersect(['first_name', 'middle_name', 'last_name'], $mapped)) {
-                $validator->errors()->add('mappings', 'Use the full name column or separate name columns, not both.');
-            }
             foreach (['admission_number', 'aadhaar_number'] as $required) {
                 if (! in_array($required, $mapped, true)) {
                     $validator->errors()->add('mappings', 'Map '.config('student-import.fields.'.$required.'.label').'.');
                 }
             }
-            if (! array_intersect(['student_name', 'first_name'], $mapped)) {
-                $validator->errors()->add('mappings', 'Map Student full name or First name.');
+            if (! in_array('first_name', $mapped, true)) {
+                $validator->errors()->add('mappings', 'Map First name.');
             }
             if (! in_array('admission_date', $mapped, true) && ! $this->filled('settings.admission_date')) {
                 $validator->errors()->add('settings.admission_date', 'Map Admission date or choose a default admission date.');
