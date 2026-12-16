@@ -132,6 +132,22 @@ class StudentImportTest extends TestCase
         $this->review($this->payload($c, [['One', 'IMP-1', '234567890123', 'Class 1', 'ONLY-OTHER']], $fields))->assertJsonPath('rows.0.fields.section.status', 'invalid');
     }
 
+    public function test_rows_can_be_imported_into_different_class_sections_in_one_file(): void
+    {
+        $c = $this->workspace();
+        $other = SchoolClass::factory()->create(['name' => 'Class 2', 'code' => 'C2']);
+        Section::factory()->create(['class_id' => $other->id, 'name' => 'B']);
+        $fields = ['first_name', 'admission_number', 'aadhaar_number', 'class', 'section'];
+        $report = $this->actingAs($c['admin'])->review($this->payload($c, [
+            ['One', 'IMP-1', '234567890123', 'C1', 'A'],
+            ['Two', 'IMP-2', '234567890124', 'C2', 'B'],
+        ], $fields));
+        $this->assertSame(0, $report->json('summary.invalid'));
+        $this->commit($report->json('review_token'), true)->assertOk()->assertJsonPath('imported', 2);
+        $this->assertDatabaseHas('student_enrollments', ['class_id' => $c['class']->id, 'section_id' => $c['section']->id]);
+        $this->assertDatabaseHas('student_enrollments', ['class_id' => $other->id, 'section_id' => Section::where('class_id', $other->id)->value('id')]);
+    }
+
     public function test_placement_reuses_enrollment_constraints_and_allocates_rolls_around_explicit_reservations(): void
     {
         $c = $this->workspace();
@@ -159,7 +175,17 @@ class StudentImportTest extends TestCase
         $c = $this->workspace();
         $fields = ['first_name', 'admission_number', 'aadhaar_number', 'guardian_name', 'guardian_phone', 'guardian_email'];
         $this->actingAs($c['admin'])->review($this->payload($c, [['One', 'IMP-1', '234567890123', 'Parent', 'abc!', 'not-email']], $fields))->assertJsonPath('rows.0.fields.guardian_phone.status', 'invalid')->assertJsonPath('rows.0.fields.guardian_email.status', 'invalid');
-        $this->review($this->payload($c, [['One', 'IMP-1', '234567890123', '', '9876543210', '']], $fields))->assertJsonPath('rows.0.fields.guardian_name.status', 'invalid');
+        $this->review($this->payload($c, [['One', 'IMP-1', '234567890123', '', '9876543210', '']], $fields))->assertJsonPath('rows.0.fields.guardian_name.status', 'valid')->assertJsonPath('rows.0.status', 'valid');
+    }
+
+    public function test_blank_middle_name_is_optional_and_imports_without_warning(): void
+    {
+        $c = $this->workspace();
+        $fields = ['first_name', 'middle_name', 'admission_number', 'aadhaar_number'];
+        $report = $this->actingAs($c['admin'])->review($this->payload($c, [['One', '', 'IMP-1', '234567890123']], $fields));
+        $report->assertJsonPath('rows.0.fields.middle_name.status', 'valid')->assertJsonPath('rows.0.status', 'valid');
+        $this->commit($report->json('review_token'))->assertOk()->assertJsonPath('imported', 1);
+        $this->assertDatabaseHas('students', ['admission_number' => 'IMP-1', 'middle_name' => null]);
     }
 
     public function test_three_guardians_are_saved_with_student_and_primary_contact_using_existing_services(): void

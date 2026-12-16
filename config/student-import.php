@@ -6,7 +6,6 @@ return [
     'max_bytes' => 2000000,
     'chunk_size' => 100,
     'fields' => [
-        'student_name' => ['label' => 'Student full name (split into first/last)', 'aliases' => ['name', 'student name', 'full name']],
         'first_name' => ['label' => 'First name', 'aliases' => ['first name', 'given name']],
         'middle_name' => ['label' => 'Middle name', 'aliases' => ['middle name']],
         'last_name' => ['label' => 'Last name', 'aliases' => ['last name', 'surname', 'family name']],

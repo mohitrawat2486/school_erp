@@ -100,7 +100,7 @@ class StudentImportValidator
         $batchRolls = [];
         foreach ($prepared as &$row) {
             foreach ($row['values'] as $field => $value) {
-                $row['fields'][$field] = ['status' => $value === '' ? 'warning' : 'valid', 'messages' => $value === '' ? ['Empty optional value; required fields are checked below.'] : [], 'normalizedValue' => $value];
+                $row['fields'][$field] = ['status' => $value === '' ? 'valid' : 'valid', 'messages' => [], 'normalizedValue' => $value];
             }
             if (count($input['rows'][$row['row'] - 1]) !== count($mappings)) {
                 $row['messages'][] = 'This row has a different number of columns. Correct the pasted row before importing.';
@@ -148,7 +148,9 @@ class StudentImportValidator
                 $name = $row['values'][$prefix.'_name'] ?? '';
                 $phone = $row['values'][$prefix.'_phone'] ?? '';
                 $email = $row['values'][$prefix.'_email'] ?? '';
-                if ($name === '' && $phone === '' && $email === '') {
+                // An incomplete optional contact is ignored. A supplied phone/email
+                // without a name must not block importing the student.
+                if ($name === '') {
                     continue;
                 }
                 if (! $canGuardians) {

@@ -57,7 +57,7 @@ export function localValidation(rows, mappings, fields) {
             if (!field) return;
             const value = cells[column] || '';
             const invalid = (fields[field].required && !value) || (field === 'first_name' && !value) || (field === 'aadhaar_number' && !/^[0-9]{12}$/.test(value));
-            result.fields[field] = {status: invalid ? 'invalid' : value ? 'valid' : 'warning', messages: invalid ? ['Review this required value.'] : value ? [] : ['Empty optional value.'], normalizedValue: value};
+            result.fields[field] = {status: invalid ? 'invalid' : 'valid', messages: invalid ? ['Review this required value.'] : [], normalizedValue: value};
             result.values[field] = value;
         });
         if (cells.length !== mappings.length) result.messages.push('Inconsistent column count.');
