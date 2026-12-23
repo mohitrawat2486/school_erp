@@ -120,7 +120,7 @@ class SeniorAssessmentSetupTest extends TestCase
         $this->assertDatabaseCount('exams', 4);
         $this->assertDatabaseCount('exam_subjects', 12);
         $this->assertSame(1, DB::table('audit_logs')->where('action', 'ASSESSMENT_PLAN_GENERATED')->count());
-        $this->get(route('assessment-plans.show', $plan))->assertOk()->assertSee('Class exams are ready')->assertDontSee('Edit draft')->assertDontSee('Set up exams');
+        $this->get(route('assessment-plans.show', $plan))->assertOk()->assertSee('Class exams are ready')->assertSee('View exam')->assertDontSee('Edit draft')->assertDontSee('Set up exams');
         $this->get(route('assessment-plans.edit', $plan))->assertForbidden();
         $exam = $plan->setupExams->first()->exam;
         $this->get(route('exams.edit', $exam))->assertForbidden();

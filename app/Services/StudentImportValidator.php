@@ -67,6 +67,27 @@ class StudentImportValidator
         return ['first_name' => $parts[0] ?? '', 'last_name' => $parts[1] ?? null];
     }
 
+    private function matchesAcademicYear(string $value, AcademicYear $year): bool
+    {
+        if ($this->key($value) === $this->key($year->name)) {
+            return true;
+        }
+        if (! preg_match('/^(\d{4})\s*[-\/–—]\s*(\d{2}|\d{4})$/u', trim($value), $parts)) {
+            return false;
+        }
+
+        $start = (int) $parts[1];
+        $end = (int) $parts[2];
+        if ($end < 100) {
+            $end += intdiv($start, 100) * 100;
+            if ($end < $start) {
+                $end += 100;
+            }
+        }
+
+        return $start === $year->start_date->year && $end === $year->end_date->year;
+    }
+
     public function validate(User $actor, array $input): array
     {
         $mappings = $input['mappings'];
@@ -175,6 +196,9 @@ class StudentImportValidator
                     }
                 }
                 $data += $guardianData;
+            } else {
+                // Imports may create a student without any guardian details.
+                $data['guardian_mode'] = 'none';
             }
             $placement = null;
             $className = $row['values']['class'] ?? '';
@@ -203,7 +227,7 @@ class StudentImportValidator
                     $this->message($row, 'section', 'invalid', 'Choose an active section belonging to this class.');
                 }
                 $yearName = $row['values']['academic_year'] ?? '';
-                $matches = $yearName !== '' ? $years->filter(fn ($year) => $this->key($year->name) === $this->key($yearName)) : $years->where('id', $settings['academic_year_id'] ?? null);
+                $matches = $yearName !== '' ? $years->filter(fn ($year) => $this->matchesAcademicYear($yearName, $year)) : $years->where('id', $settings['academic_year_id'] ?? null);
                 $year = $matches->count() === 1 ? $matches->first() : null;
                 if (! $year) {
                     $this->message($row, 'academic_year', 'invalid', 'Choose an active academic year in this school.');
@@ -215,21 +239,23 @@ class StudentImportValidator
                         $this->message($row, 'joined_at', 'invalid', $message);
                     }
                 }
-                $roll = $row['values']['roll_number'] ?? '';
-                $rollValidation = Validator::make(['roll_number' => $roll === '' ? null : $roll], ['roll_number' => ['nullable', 'integer', 'between:1,4294967295']]);
-                foreach ($rollValidation->errors()->all() as $message) {
-                    $this->message($row, 'roll_number', 'invalid', $message);
+                $roll = trim((string) ($row['values']['roll_number'] ?? ''));
+                // Spreadsheet exports can preserve integer cells with leading zeroes;
+                // accept those as integers while rejecting decimals and overflow.
+                $rollIsValid = $roll === '' || (preg_match('/^\d+$/', $roll) === 1 && strlen(ltrim($roll, '0')) <= 10 && (int) $roll >= 1 && (int) $roll <= 4294967295);
+                if (! $rollIsValid) {
+                    $this->message($row, 'roll_number', 'invalid', 'Enter a whole roll number between 1 and 4294967295.');
                 }
                 if ($section && $year) {
                     $scope = $year->id.':'.$section->id;
-                    if ($roll !== '' && ! $rollValidation->fails()) {
+                    if ($roll !== '' && $rollIsValid) {
                         $key = $scope.':'.(int) $roll;
                         if (isset($rolls[$key])) {
                             $this->message($row, 'roll_number', 'invalid', 'Roll number is already reserved in this year and section.');
                         }
                         $batchRolls[$key][] = $row['row'] - 1;
                     }
-                    $placement = ['academic_year_id' => $year->id, 'class_id' => $class?->id, 'section_id' => $section->id, 'roll_number' => $roll === '' ? null : (int) $roll, 'joined_at' => $joined];
+                    $placement = ['academic_year_id' => $year->id, 'class_id' => $class?->id, 'section_id' => $section->id, 'roll_number' => $roll === '' ? null : ($rollIsValid ? (int) $roll : null), 'joined_at' => $joined];
                     $row['values']['class'] = $class?->name;
                     $row['values']['section'] = $section->name;
                     $row['values']['academic_year'] = $year->name;

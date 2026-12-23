@@ -132,6 +132,20 @@ class StudentImportTest extends TestCase
         $this->review($this->payload($c, [['One', 'IMP-1', '234567890123', 'Class 1', 'ONLY-OTHER']], $fields))->assertJsonPath('rows.0.fields.section.status', 'invalid');
     }
 
+    public function test_import_accepts_case_insensitive_gender_alternate_year_format_and_zero_padded_roll(): void
+    {
+        $c = $this->workspace();
+        $fields = ['first_name', 'admission_number', 'aadhaar_number', 'gender', 'class', 'section', 'academic_year', 'roll_number'];
+        $report = $this->actingAs($c['admin'])->review($this->payload($c, [
+            ['One', 'IMP-NORMALIZED', '234567890123', 'female', 'C1', 'A', '2026/2027', '007'],
+        ], $fields));
+        $report->assertJsonPath('rows.0.values.gender', 'FEMALE')->assertJsonPath('rows.0.status', 'warning');
+        $this->commit($report->json('review_token'), true)->assertOk()->assertJsonPath('imported', 1);
+        $student = Student::where('admission_number', 'IMP-NORMALIZED')->firstOrFail();
+        $this->assertSame('FEMALE', $student->gender->value);
+        $this->assertDatabaseHas('student_enrollments', ['student_id' => $student->id, 'academic_year_id' => $c['year']->id, 'roll_number' => 7]);
+    }
+
     public function test_rows_can_be_imported_into_different_class_sections_in_one_file(): void
     {
         $c = $this->workspace();
@@ -176,6 +190,34 @@ class StudentImportTest extends TestCase
         $fields = ['first_name', 'admission_number', 'aadhaar_number', 'guardian_name', 'guardian_phone', 'guardian_email'];
         $this->actingAs($c['admin'])->review($this->payload($c, [['One', 'IMP-1', '234567890123', 'Parent', 'abc!', 'not-email']], $fields))->assertJsonPath('rows.0.fields.guardian_phone.status', 'invalid')->assertJsonPath('rows.0.fields.guardian_email.status', 'invalid');
         $this->review($this->payload($c, [['One', 'IMP-1', '234567890123', '', '9876543210', '']], $fields))->assertJsonPath('rows.0.fields.guardian_name.status', 'valid')->assertJsonPath('rows.0.status', 'valid');
+    }
+
+    public function test_blank_guardian_name_is_optional_and_imports_student(): void
+    {
+        $c = $this->workspace();
+        $fields = ['first_name', 'admission_number', 'aadhaar_number', 'guardian_name', 'guardian_phone'];
+        $report = $this->actingAs($c['admin'])->review($this->payload($c, [['One', 'IMP-NO-GUARDIAN', '234567890123', '', '']], $fields));
+        $report->assertJsonPath('rows.0.fields.guardian_name.status', 'valid')->assertJsonPath('rows.0.status', 'valid');
+        $this->commit($report->json('review_token'))->assertOk()->assertJsonPath('imported', 1);
+        $this->assertDatabaseHas('students', ['admission_number' => 'IMP-NO-GUARDIAN']);
+    }
+
+    public function test_first_middle_and_last_names_are_imported_together(): void
+    {
+        $c = $this->workspace();
+        $fields = ['first_name', 'middle_name', 'last_name', 'admission_number', 'aadhaar_number'];
+        $report = $this->actingAs($c['admin'])->review($this->payload($c, [['Anika', 'Rani', 'Sharma', 'IMP-NAMES-1', '234567890123']], $fields));
+        $report->assertJsonPath('rows.0.fields.first_name.status', 'valid')
+            ->assertJsonPath('rows.0.fields.middle_name.status', 'valid')
+            ->assertJsonPath('rows.0.fields.last_name.status', 'valid')
+            ->assertJsonPath('rows.0.status', 'valid');
+        $this->commit($report->json('review_token'))->assertOk()->assertJsonPath('imported', 1);
+        $this->assertDatabaseHas('students', [
+            'admission_number' => 'IMP-NAMES-1',
+            'first_name' => 'Anika',
+            'middle_name' => 'Rani',
+            'last_name' => 'Sharma',
+        ]);
     }
 
     public function test_blank_middle_name_is_optional_and_imports_without_warning(): void

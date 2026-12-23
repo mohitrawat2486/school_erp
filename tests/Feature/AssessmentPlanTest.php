@@ -61,7 +61,7 @@ class AssessmentPlanTest extends TestCase
     public function test_setup_loads_the_actual_class_subjects_and_draft_creation_is_audited_without_creating_exams(): void
     {
         $c = $this->workspace();
-        $this->actingAs($c['admin'])->get('/examinations/assessment-plans/create')->assertOk()->assertSee('Primary I')->assertSee('English')->assertSee('Drawing');
+        $this->actingAs($c['admin'])->get('/examinations/assessment-plans/create')->assertOk()->assertSee('Specific class')->assertSee('Primary I')->assertSee('only to the selected class')->assertSee('English')->assertSee('Drawing');
         $this->getJson('/examinations/assessment-plans/setup-options?'.http_build_query(['academic_year_id' => $c['year']->id, 'class_id' => $c['class']->id]))
             ->assertOk()->assertJsonCount(3, 'subjects')->assertJsonPath('year_id', $c['year']->id)->assertJsonPath('existing_url', null);
         $this->post('/examinations/assessment-plans', $this->payload($c))->assertRedirect();
@@ -77,7 +77,7 @@ class AssessmentPlanTest extends TestCase
         foreach (['exam_terms', 'exams', 'student_marks', 'result_batches'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
-        $this->get(route('assessment-plans.show', $plan))->assertOk()->assertSee('Review the school rules.')->assertViewHas('review', fn ($review) => $review['incomplete_subjects'] === 1 && ! $review['curriculum_changed']);
+        $this->get(route('assessment-plans.show', $plan))->assertOk()->assertSee('Review the school rules.')->assertSee('This plan applies only to Primary I.')->assertViewHas('review', fn ($review) => $review['incomplete_subjects'] === 1 && ! $review['curriculum_changed']);
         $this->getJson(route('assessment-plans.options', ['academic_year_id' => $c['year']->id, 'class_id' => $c['class']->id]))->assertOk()->assertJsonPath('existing_url', route('assessment-plans.show', $plan));
     }
 

@@ -10,7 +10,7 @@ final class AdmissionGuardianRules
 {
     public static function validateRequired(array $data): void
     {
-        $legacyGuardian = in_array($data['guardian_mode'] ?? null, ['new', 'existing'], true);
+        $legacyGuardian = in_array($data['guardian_mode'] ?? null, ['new', 'existing', 'none'], true);
         $editorRows = in_array($data['guardians_present'] ?? null, [1, '1'], true)
             && is_array($data['guardians'] ?? null)
             && count($data['guardians']) > 0;
