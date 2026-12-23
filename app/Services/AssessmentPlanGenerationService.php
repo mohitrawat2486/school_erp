@@ -33,7 +33,8 @@ class AssessmentPlanGenerationService
         if (app(AssessmentPlanService::class)->review($plan)['curriculum_changed']) {
             $issues[] = 'The class subjects have changed. Edit and save the plan before creating exams.';
         }
-        if ($plan->rounds->count() !== 4 || $plan->rounds->sum(fn ($r) => ResultMath::units($r->weight)) !== ResultMath::units(config('assessment-plans.junior.maximum_total_marks'))) {
+        $maximum = $plan->preset === 'SENIOR_9_12' ? config('assessment-plans.senior.maximum_total_marks', config('assessment-plans.junior.maximum_total_marks')) : config('assessment-plans.junior.maximum_total_marks');
+        if ($plan->rounds->count() !== 4 || $plan->rounds->sum(fn ($r) => ResultMath::units($r->weight)) !== ResultMath::units($maximum)) {
             $issues[] = 'The plan needs four rounds with maximum marks totalling 300.';
         }
         $unitTestTwo = $plan->rounds->firstWhere('code', 'ut2');
@@ -50,7 +51,10 @@ class AssessmentPlanGenerationService
             $issues[] = 'Assign subjects to the class and save them in this plan.';
         }
         foreach ($plan->subjects as $subject) {
-            foreach (['ut1_max_marks', 'half_yearly_max_marks', 'ut2_max_marks', 'session_theory_max_marks', 'session_practical_max_marks', 'final_theory_max_marks'] as $field) {
+            $requiredFields = $plan->preset === 'SENIOR_9_12'
+                ? ['ut1_max_marks', 'half_yearly_max_marks', 'ut2_max_marks', 'session_theory_max_marks', 'session_practical_max_marks', 'final_theory_max_marks']
+                : ['ut1_max_marks', 'half_yearly_max_marks', 'ut2_max_marks', 'session_theory_max_marks'];
+            foreach ($requiredFields as $field) {
                 if ($subject->$field === null) {
                     $issues[] = $subject->subject_name.': complete its maximum marks in the plan.';
                     break;
@@ -68,7 +72,8 @@ class AssessmentPlanGenerationService
         };
 
         // Existing marks entry uses null for an unused component; zero would require a zero score.
-        $practical = $code === 'session_ending' && ResultMath::units($subject->session_practical_max_marks) > 0 ? $subject->session_practical_max_marks : null;
+        $practicalMaximum = $code === 'session_ending' ? $subject->session_practical_max_marks : null;
+        $practical = $practicalMaximum !== null && ResultMath::units($practicalMaximum) > 0 ? $practicalMaximum : null;
 
         return ['theory_max_marks' => $subject->$field, 'practical_max_marks' => $practical, 'passing_marks' => $passing];
     }

@@ -8,6 +8,7 @@ use App\Models\ClassSubject;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\AssessmentPlanService;
+use App\Services\AssessmentPlanGenerationService;
 use App\Services\AuditLogger;
 use App\Services\ProvisionSchool;
 use App\Support\CurrentSchool;
@@ -98,6 +99,58 @@ class AssessmentPlanTest extends TestCase
         $this->assertDatabaseCount('assessment_plans', 1);
         $this->assertDatabaseCount('assessment_plan_rounds', 4);
         $this->assertDatabaseCount('assessment_plan_subjects', 3);
+    }
+
+    public function test_junior_plan_setup_uses_preview_and_generates_four_exams_for_only_its_class(): void
+    {
+        $c = $this->workspace('JUNIOR-SETUP');
+        $otherClass = SchoolClass::factory()->create(['name' => 'Class 8']);
+        ClassSubject::factory()->create(['academic_year_id' => $c['year']->id, 'class_id' => $otherClass->id]);
+        $data = $this->payload($c);
+        foreach ($data['rounds'] as $code => &$round) {
+            $round['start_date'] = $code === 'session_ending' ? '2027-02-01' : '2026-'.(['ut1' => '06', 'half_yearly' => '09', 'ut2' => '12'][$code]).'-01';
+            $round['end_date'] = $code === 'session_ending' ? '2027-02-10' : '2026-'.(['ut1' => '06', 'half_yearly' => '09', 'ut2' => '12'][$code]).'-10';
+        }
+        unset($round);
+        foreach ($data['subjects'] as &$subject) {
+            $subject['ut1_max_marks'] = '50';
+            $subject['half_yearly_max_marks'] = '100';
+            $subject['ut2_max_marks'] = '50';
+            $subject['session_theory_max_marks'] = '100';
+            $subject['session_practical_max_marks'] = '0';
+            $subject['final_theory_max_marks'] = '100';
+            $subject['passing_marks'] = '33';
+        }
+        unset($subject);
+        $plan = app(AssessmentPlanService::class)->save($c['admin'], null, $data);
+        $service = app(AssessmentPlanGenerationService::class);
+        $plan->load(['rounds', 'subjects', 'academicYear', 'schoolClass']);
+        $this->actingAs($c['admin'])->get(route('assessment-plans.setup', $plan))->assertOk()->assertSee('Classes 1–8 assessment')->assertSee('Unit Test I')->assertSee('Half Yearly')->assertSee('Unit Test II')->assertSee('Final Exam');
+        $input = ['version' => $plan->version, 'mappings' => [], 'passing_marks' => []];
+        foreach ($plan->rounds as $round) {
+            $input['mappings'][$round->code] = ['term_id' => null, 'exam_id' => null];
+            foreach ($plan->subjects as $subject) {
+                $input['passing_marks'][$subject->class_subject_id][$round->code] = '10';
+            }
+        }
+        $preview = $this->actingAs($c['admin'])->post(route('assessment-plans.setup-preview', $plan), $input)->assertOk()->assertSee('Ready to create class exams?');
+        $token = $preview->viewData('preview')['token'];
+        $this->post(route('assessment-plans.generate', $plan), ['token' => $token, 'confirm' => 1])->assertRedirect(route('assessment-plans.show', $plan));
+        $this->assertSame(4, $plan->setupExams()->count());
+        $this->assertSame(4, $plan->setupExams()->where('class_id', $c['class']->id)->count());
+        $this->assertDatabaseMissing('exams', ['class_id' => $otherClass->id]);
+        $this->get(route('assessment-plans.show', $plan))->assertOk()->assertSee('View exam')->assertSee($c['class']->name);
+        $this->post(route('assessment-plans.generate', $plan), ['token' => $token, 'confirm' => 1])->assertRedirect();
+        $this->assertDatabaseCount('exams', 4);
+    }
+
+    public function test_incomplete_junior_plan_blocks_setup_and_setup_permission_is_required(): void
+    {
+        $c = $this->workspace('JUNIOR-INCOMPLETE');
+        $plan = app(AssessmentPlanService::class)->save($c['admin'], null, $this->payload($c));
+        $this->actingAs($c['admin'])->get(route('assessment-plans.setup', $plan))->assertOk()->assertSee('Complete the plan first');
+        $reader = $this->user($c, ['exam.view']);
+        $this->actingAs($reader)->get(route('assessment-plans.setup', $plan))->assertForbidden();
     }
 
     public function test_marks_weights_dates_scope_and_tampered_status_are_validated(): void

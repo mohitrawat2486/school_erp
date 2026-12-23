@@ -217,7 +217,7 @@ class SeniorAssessmentSetupTest extends TestCase
         $c['year']->forceFill(['status' => 'CLOSED'])->save();
         $this->post(route('assessment-plans.generate', $c['plan']), ['token' => $token, 'confirm' => 1])->assertForbidden();
         $junior = $this->senior('JUNIOR', 8);
-        $this->actingAs($junior['admin'])->get(route('assessment-plans.setup', $junior['plan']))->assertForbidden();
+        $this->actingAs($junior['admin'])->get(route('assessment-plans.setup', $junior['plan']))->assertOk()->assertSee('Classes 1–8 assessment');
         $this->assertDatabaseCount('exams', 0);
     }
 

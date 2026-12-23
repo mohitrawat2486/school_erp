@@ -1,6 +1,6 @@
 <x-app-layout title="Review exam setup" :full-width="true">
 <div class="assessment-workspace classes-workspace">
-    <header class="classes-page-header"><div><p class="student-form-eyebrow">Classes 9–12 · Review setup</p><h1>Ready to create class exams?</h1><p>{{ $plan->schoolClass->name }} · {{ $plan->academicYear->name }} · Plan version {{ $plan->version }}</p></div><a href="{{ route('assessment-plans.setup', $plan) }}" class="class-help-trigger"><x-icon name="chevron-left" /><span>Back to setup</span></a></header>
+    <header class="classes-page-header"><div><p class="student-form-eyebrow">{{ $plan->presetName() }} · Review setup</p><h1>Ready to create class exams?</h1><p>{{ $plan->schoolClass->name }} · {{ $plan->academicYear->name }} · Plan version {{ $plan->version }}</p></div><a href="{{ route('assessment-plans.setup', $plan) }}" class="class-help-trigger"><x-icon name="chevron-left" /><span>Back to setup</span></a></header>
     <x-admin-feedback />
     <div class="classes-stats" aria-label="Setup preview">
         <div class="classes-stat"><span class="classes-stat-icon is-blue"><x-icon name="calendar" /></span><div><strong>{{ $preview['summary']['new_terms'] }}</strong><span>New terms · {{ $preview['summary']['linked_terms'] }} linked</span></div></div>

@@ -32,7 +32,7 @@ class AssessmentPlanPolicy
     public function generate(User $user, AssessmentPlan $plan): bool
     {
         return $this->view($user, $plan) && $user->can('exam.create') && $user->can('exam.update')
-            && $plan->preset === 'SENIOR_9_12' && ExamSetup::writable($plan->academicYear)
+            && in_array($plan->preset, ['JUNIOR_1_8', 'SENIOR_9_12'], true) && ExamSetup::writable($plan->academicYear)
             && $plan->schoolClass->status->value === 'ACTIVE';
     }
 }
