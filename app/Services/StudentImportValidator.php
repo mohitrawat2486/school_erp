@@ -123,6 +123,26 @@ class StudentImportValidator
             foreach ($row['values'] as $field => $value) {
                 $row['fields'][$field] = ['status' => $value === '' ? 'valid' : 'valid', 'messages' => [], 'normalizedValue' => $value];
             }
+            foreach (config('student-import.fields') as $field => $definition) {
+                if (($definition['required'] ?? false) && trim((string) ($row['values'][$field] ?? '')) === '') {
+                    $this->message($row, $field, 'invalid', $definition['label'].' is required.');
+                }
+            }
+            $hasParentContact = false;
+            foreach (['father', 'mother', 'guardian'] as $prefix) {
+                $name = trim((string) ($row['values'][$prefix.'_name'] ?? ''));
+                $phone = trim((string) ($row['values'][$prefix.'_phone'] ?? ''));
+                if ($name !== '' && $phone !== '') {
+                    $hasParentContact = true;
+                } elseif ($name !== '' || $phone !== '') {
+                    $missing = $name === '' ? $prefix.'_name' : $prefix.'_phone';
+                    $this->message($row, $missing, 'invalid', 'Provide both a parent/guardian name and its contact number.');
+                }
+            }
+            if (! $hasParentContact) {
+                $row['messages'][] = 'Provide at least one parent or guardian name and its contact number.';
+                $row['status'] = 'invalid';
+            }
             if (count($input['rows'][$row['row'] - 1]) !== count($mappings)) {
                 $row['messages'][] = 'This row has a different number of columns. Correct the pasted row before importing.';
                 $row['status'] = 'invalid';

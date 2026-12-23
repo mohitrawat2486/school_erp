@@ -49,13 +49,18 @@ class StudentImportRequest extends FormRequest
             if (count($mapped) !== count(array_unique($mapped))) {
                 $validator->errors()->add('mappings', 'Each Student field can only be mapped once.');
             }
-            foreach (['admission_number', 'aadhaar_number'] as $required) {
+            $requiredFields = collect(config('student-import.fields'))
+                ->filter(fn ($definition) => $definition['required'] ?? false)
+                ->keys()->all();
+            foreach (array_unique([...['admission_number', 'aadhaar_number'], ...$requiredFields]) as $required) {
                 if (! in_array($required, $mapped, true)) {
                     $validator->errors()->add('mappings', 'Map '.config('student-import.fields.'.$required.'.label').'.');
                 }
             }
-            if (! in_array('first_name', $mapped, true)) {
-                $validator->errors()->add('mappings', 'Map First name.');
+            $parentPairs = [['father_name', 'father_phone'], ['mother_name', 'mother_phone'], ['guardian_name', 'guardian_phone']];
+            $hasParentPair = collect($parentPairs)->contains(fn ($pair) => in_array($pair[0], $mapped, true) && in_array($pair[1], $mapped, true));
+            if (! $hasParentPair) {
+                $validator->errors()->add('mappings', 'Map at least one parent or guardian name and its contact number.');
             }
             if (! in_array('admission_date', $mapped, true) && ! $this->filled('settings.admission_date')) {
                 $validator->errors()->add('settings.admission_date', 'Map Admission date or choose a default admission date.');

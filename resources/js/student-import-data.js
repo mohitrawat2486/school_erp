@@ -43,9 +43,13 @@ export function mappingErrors(mappings, settings) {
     const fields = mappings.filter(Boolean), errors = [];
     if (!fields.length) errors.push('Map at least one Student field.');
     if (new Set(fields).size !== fields.length) errors.push('Each Student field can only be mapped once.');
-    if (!fields.includes('admission_number')) errors.push('Map Admission number.');
-    if (!fields.includes('aadhaar_number')) errors.push('Map Aadhaar number.');
-    if (!fields.includes('first_name')) errors.push('Map First name.');
+    for (const field of ['admission_number', 'aadhaar_number', 'first_name', 'last_name', 'date_of_birth', 'gender', 'class', 'section', 'joined_at']) {
+        if (!fields.includes(field)) errors.push(`Map ${field.replaceAll('_', ' ')}.`);
+    }
+    if (![['father_name', 'father_phone'], ['mother_name', 'mother_phone'], ['guardian_name', 'guardian_phone']]
+        .some(([name, phone]) => fields.includes(name) && fields.includes(phone))) {
+        errors.push('Map at least one parent or guardian name and its contact number.');
+    }
     if (!fields.includes('admission_date') && !settings.admission_date) errors.push('Map Admission date or choose a default admission date.');
     return errors;
 }
@@ -60,6 +64,9 @@ export function localValidation(rows, mappings, fields) {
             result.fields[field] = {status: invalid ? 'invalid' : 'valid', messages: invalid ? ['Review this required value.'] : [], normalizedValue: value};
             result.values[field] = value;
         });
+        const completeParentPair = [['father_name', 'father_phone'], ['mother_name', 'mother_phone'], ['guardian_name', 'guardian_phone']]
+            .some(([name, phone]) => Boolean(result.values[name]?.trim()) && Boolean(result.values[phone]?.trim()));
+        if (!completeParentPair) result.messages.push('Provide at least one parent or guardian name and its contact number.');
         if (cells.length !== mappings.length) result.messages.push('Inconsistent column count.');
         const statuses = Object.values(result.fields).map(cell => cell.status);
         result.status = result.messages.length || statuses.includes('invalid') ? 'invalid' : statuses.includes('warning') ? 'warning' : 'valid';
