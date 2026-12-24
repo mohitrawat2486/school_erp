@@ -36,7 +36,7 @@ class AadhaarIdentificationTest extends TestCase
         $this->actingAs($admin);
         $model = $kind === 'employee' ? Employee::class : Student::class;
         $service = $kind === 'employee' ? EmployeeService::class : StudentService::class;
-        $payload = ['first_name' => 'Alex', 'last_name' => 'Sharma'] + ($kind === 'employee' ? ['employee_number' => 'EMP-001', 'employee_type' => 'TEACHER', 'joining_date' => '2020-04-01'] : ['admission_number' => 'ADM-001', 'admission_date' => '2020-04-01']);
+        $payload = ['first_name' => 'Alex', 'last_name' => 'Sharma'] + ($kind === 'employee' ? ['employee_number' => 'EMP-001', 'phone' => '9876543210', 'employee_type' => 'TEACHER', 'joining_date' => '2020-04-01'] : ['admission_number' => 'ADM-001', 'admission_date' => '2020-04-01']);
 
         return compact('admin', 'model', 'service', 'payload') + ['table' => $kind === 'employee' ? 'employees' : 'students', 'kind' => $kind];
     }

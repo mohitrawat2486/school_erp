@@ -5,6 +5,19 @@
     <p class="student-required-note"><span class="student-required">*</span> Required fields</p>
 </div>
 <x-admin-feedback />
+@if($employee->exists && $errors->isEmpty() && (blank($employee->aadhaar_number) || blank($employee->phone)))
+    <div role="status" class="mb-5 rounded-lg bg-amber-50 p-4 text-amber-900">
+        <p class="font-semibold">Complete the missing details before saving changes.</p>
+        <ul class="mt-2 list-inside list-disc">
+            @if(blank($employee->aadhaar_number))
+                <li><a class="underline" href="#aadhaar_number">Enter the 12-digit Aadhaar number</a></li>
+            @endif
+            @if(blank($employee->phone))
+                <li><a class="underline" href="#phone">Enter the primary phone number</a></li>
+            @endif
+        </ul>
+    </div>
+@endif
 <form action="{{ $employee->exists ? route('employees.update', $employee) : route('employees.store') }}" method="POST" enctype="multipart/form-data" class="employee-editor" data-employee-editor>
     @csrf
     @if($employee->exists)@method('PUT')@endif
@@ -51,10 +64,10 @@
         </div>
         <div class="employee-editor-column">
             <section class="student-form-card" aria-labelledby="employee-contact-heading">
-                <div class="student-card-heading"><span class="student-card-icon"><x-icon name="phone" /></span><div><h2 id="employee-contact-heading">Contact information</h2><p>Add at least one phone number so the school can reach this employee.</p></div></div>
+                <div class="student-card-heading"><span class="student-card-icon"><x-icon name="phone" /></span><div><h2 id="employee-contact-heading">Contact information</h2><p>The primary phone number is required. An alternate number is optional.</p></div></div>
                 <div class="student-field-grid">
                     <div class="employee-field-wide"><x-student-form-field name="email" label="Email address" type="email" :value="$employee->email" autocomplete="email" /></div>
-                    <x-student-form-field name="phone" label="Phone number" type="tel" :value="$employee->phone" maxlength="30" autocomplete="tel" required />
+                    <x-student-form-field name="phone" label="Primary phone number" type="tel" :value="$employee->phone" maxlength="30" autocomplete="tel" required />
                     <x-student-form-field name="alternate_phone" label="Alternate phone" type="tel" :value="$employee->alternate_phone" maxlength="30" />
                     <div class="student-field employee-field-wide">
                         <label for="address">Address</label>

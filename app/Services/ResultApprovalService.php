@@ -41,6 +41,9 @@ class ResultApprovalService
             }
             unset($row);
             $calculation += ['exam_name' => $exam->name, 'academic_year_name' => $exam->academicYear->name, 'class_name' => $exam->schoolClass->name, 'grading_scheme_name' => $scheme->name, 'report_school' => app(ReportCardContext::class)->capture(app(CurrentSchool::class)->get())];
+            // Combined percentages can fall in a band no student earned in this exam.
+            $calculation['grade_ranges'] = $scheme->rules()->orderBy('min_percentage')
+                ->get(['min_percentage', 'max_percentage', 'grade'])->toArray();
             $source = app(ResultSourceFingerprint::class)->hash($exam, $scheme);
             $context = $calculation;
             unset($context['results']);

@@ -55,7 +55,7 @@ if (contextForm) {
     }));
 }
 
-const form = document.querySelector('[data-marks-workspace-form]');
+const form = document.querySelector('[data-marks-workspace-form]:not(.marks-grid-form)');
 
 if (form) {
     let dirty = false;
@@ -70,6 +70,7 @@ if (form) {
         const absent = row.querySelector('[data-mark-absent]')?.checked ?? false;
         const notEvaluated = row.querySelector('[data-mark-ne]')?.checked ?? false;
         const fields = [...row.querySelectorAll('[data-mark-input]')];
+        if (!fields.length) return;
         fields.forEach((field) => { field.disabled = absent || notEvaluated; });
         if (absent) { totalCell.textContent = 'AB'; return; }
         if (notEvaluated) { totalCell.textContent = 'NE'; return; }
@@ -81,7 +82,7 @@ if (form) {
         totalCell.textContent = Number.isInteger(total) ? String(total) : total.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
     };
     const updateErrorCount = () => {
-        const count = form.querySelectorAll('[data-mark-input][aria-invalid="true"]').length;
+        const count = form.querySelectorAll('[data-mark-input][aria-invalid="true"]:not(:disabled)').length;
         const output = document.querySelector('[data-error-count]');
         if (output) output.textContent = String(count);
     };
@@ -153,16 +154,23 @@ if (form) {
         state.textContent = 'Saving…';
     });
 
-    window.addEventListener('beforeunload', (event) => {
-        if (!marksWorkspaceDirty) return;
-        event.preventDefault();
-        event.returnValue = '';
-    });
 }
+
+window.addEventListener('beforeunload', (event) => {
+    if (!marksWorkspaceDirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+});
 
 let syncBulkToolbar = () => {};
 
 const bulkForm = document.querySelector('[data-bulk-marks-form]');
+
+document.querySelector('[data-subject-grading]')?.addEventListener('submit', (event) => {
+    if (!marksWorkspaceDirty) return;
+    event.preventDefault();
+    showMarksDialog({title: 'Save your entries first', message: 'Save your draft before changing the grading method.', confirmLabel: 'Got it', alertOnly: true});
+});
 
 const gridForm = document.querySelector('.marks-grid-form');
 if (gridForm) {
@@ -182,16 +190,21 @@ if (gridForm) {
         if (ne?.checked) { cell.firstChild.textContent = 'NE'; return; }
         const vals = fields.map((field) => field.value.trim());
         if (vals.some((value) => value === '')) { cell.firstChild.textContent = '—'; return; }
+        if (fields[0]?.hasAttribute('data-grade-input')) { cell.firstChild.textContent = 'Graded'; return; }
         const numbers = fields.map((field) => Number(field.value));
         if (numbers.some((value, i) => !Number.isFinite(value) || value < 0 || value > Number(fields[i].dataset.max))) { cell.firstChild.textContent = 'Check marks'; return; }
         const total = numbers.reduce((sum, n) => sum + n, 0);
         cell.firstChild.textContent = Number.isInteger(total) ? String(total) : total.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
     };
     gridForm.querySelectorAll('[data-mark-input]').forEach((field) => {
+        // Initialize totals and absence controls once per student and subject.
+        if (field.closest('td').nextElementSibling?.hasAttribute('data-mark-total')) {
+            updateGridSubject(field.dataset.gridIndex, field.dataset.gridSubject, field.closest('tr'));
+        }
         field.addEventListener('input', () => {
             marksWorkspaceDirty = true;
             const value = field.value.trim();
-            const valid = value === '' || (/^\d{1,4}(?:\.\d{0,2})?$/.test(value) && Number(value) <= Number(field.dataset.max));
+            const valid = field.hasAttribute('data-grade-input') || value === '' || (/^\d{1,4}(?:\.\d{0,2})?$/.test(value) && Number(value) <= Number(field.dataset.max));
             field.setAttribute('aria-invalid', String(!valid));
             const feedback = field.parentElement.querySelector('[data-field-feedback]');
             if (feedback) { feedback.hidden = valid; feedback.textContent = valid ? '' : `Enter a mark from 0 to ${field.dataset.max}, with up to 2 decimals.`; }
@@ -202,7 +215,7 @@ if (gridForm) {
         field.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter') return;
             event.preventDefault();
-            const target = gridForm.querySelector(`[data-mark-input][data-grid-subject="${field.dataset.gridSubject}"][data-grid-index="${Number(field.dataset.gridIndex) + 1}"]`);
+            const target = gridForm.querySelector(`[data-mark-input][data-grid-subject="${field.dataset.gridSubject}"][data-grid-index="${Number(field.dataset.gridIndex) + 1}"][data-component="${field.dataset.component}"]`);
             target?.focus();
         });
     });
@@ -217,7 +230,7 @@ if (gridForm) {
         updateGridSubject(null, subjectId, toggle.closest('tr'));
     }));
     gridForm.addEventListener('submit', (event) => {
-        const invalid = gridForm.querySelector('[data-mark-input][aria-invalid="true"]');
+        const invalid = gridForm.querySelector('[data-mark-input][aria-invalid="true"]:not(:disabled)');
         if (invalid) { event.preventDefault(); invalid.focus(); return; }
         if (event.submitter?.value === 'submit') {
             const incomplete = [...gridForm.querySelectorAll('[data-mark-input]')].find((field) => !field.disabled && !field.value.trim());

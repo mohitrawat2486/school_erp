@@ -4,13 +4,18 @@ namespace App\Services;
 
 use App\Models\AssessmentPlan;
 use App\Models\AssessmentPlanExam;
+use App\Models\AssessmentPlanRound;
+use App\Models\AssessmentPlanSubject;
 use App\Models\Exam;
 use App\Models\ExamTerm;
 use App\Models\School;
 use App\Models\User;
 use App\Support\CurrentSchool;
+use App\Support\ExamMarksConfiguration;
+use App\Support\MarksConfiguration;
 use App\Support\ResultMath;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -65,17 +70,28 @@ class AssessmentPlanGenerationService
         return $issues;
     }
 
-    private function settings($subject, string $code, string $passing): array
+    private function settings(AssessmentPlanSubject $subject, AssessmentPlanRound $round, string $passing): array
     {
-        $field = match ($code) {
-            'ut1' => 'ut1_max_marks', 'half_yearly' => 'half_yearly_max_marks', 'ut2' => 'ut2_max_marks', 'session_ending' => 'session_theory_max_marks',
+        $settings = array_fill_keys(ExamMarksConfiguration::FIELDS, null);
+        $settings['passing_marks'] = $passing;
+        if ($round->code === 'ut2') {
+            $settings['notebook_max_marks'] = $round->notebook_weight;
+            $settings['oral_max_marks'] = $round->oral_weight;
+            $settings['written_max_marks'] = $round->written_weight;
+
+            return $settings;
+        }
+
+        $settings['theory_max_marks'] = match ($round->code) {
+            'ut1' => $subject->ut1_max_marks,
+            'half_yearly' => $subject->half_yearly_max_marks,
+            'session_ending' => $subject->session_theory_max_marks,
         };
+        if ($round->code === 'session_ending' && ResultMath::units($subject->session_practical_max_marks ?? '0') > 0) {
+            $settings['practical_max_marks'] = $subject->session_practical_max_marks;
+        }
 
-        // Existing marks entry uses null for an unused component; zero would require a zero score.
-        $practicalMaximum = $code === 'session_ending' ? $subject->session_practical_max_marks : null;
-        $practical = $practicalMaximum !== null && ResultMath::units($practicalMaximum) > 0 ? $practicalMaximum : null;
-
-        return ['theory_max_marks' => $subject->$field, 'practical_max_marks' => $practical, 'passing_marks' => $passing];
+        return $settings;
     }
 
     public function preview(User $actor, AssessmentPlan $plan, array $input): array
@@ -112,6 +128,7 @@ class AssessmentPlanGenerationService
         $warnings = [];
         $termsUsed = [];
         $examsUsed = [];
+        $plannedExamNames = [];
         foreach ($plan->rounds as $round) {
             $mapping = $data['mappings'][$round->code];
             $term = empty($mapping['term_id']) ? null : ExamTerm::where('academic_year_id', $plan->academic_year_id)->where('status', 'ACTIVE')->find($mapping['term_id']);
@@ -130,8 +147,9 @@ class AssessmentPlanGenerationService
             $settings = [];
             foreach ($plan->subjects as $subject) {
                 $passing = ResultMath::decimal(ResultMath::units($data['passing_marks'][$subject->class_subject_id][$round->code]));
-                $marks = $this->settings($subject, $round->code, $passing);
-                if (ResultMath::units($passing) > ResultMath::units($marks['theory_max_marks']) + ResultMath::units($marks['practical_max_marks'] ?? '0')) {
+                $marks = $this->settings($subject, $round, $passing);
+                $maximum = ResultMath::units(MarksConfiguration::total($marks));
+                if (ResultMath::units($passing) > $maximum) {
                     throw ValidationException::withMessages(['passing_marks.'.$subject->class_subject_id.'.'.$round->code => $subject->subject_name.' · '.$round->name.': the pass mark cannot exceed the exam maximum.']);
                 }
                 $settings[$subject->class_subject_id] = ['subject_name' => $subject->subject_name] + $marks;
@@ -147,15 +165,22 @@ class AssessmentPlanGenerationService
                     foreach ($settings as $id => $expected) {
                         $existing = $actual->get($id);
                         $matches = $matches && $existing && $existing->status->value === 'ACTIVE'
-                            && $existing->theory_max_marks === $expected['theory_max_marks'] && $existing->practical_max_marks === $expected['practical_max_marks'] && $existing->passing_marks === $expected['passing_marks'];
+                            && $existing->only(ExamMarksConfiguration::FIELDS) === Arr::except($expected, 'subject_name');
                     }
                 }
                 if (! $matches || in_array($exam?->id, $examsUsed, true)) {
                     throw ValidationException::withMessages(['mappings.'.$round->code.'.exam_id' => $round->name.': link an unused draft exam with matching dates, subjects, maximum marks and pass marks, and no student marks or results. Existing exams are never overwritten.']);
                 }
                 $examsUsed[] = $exam->id;
-            } elseif ($term && Exam::where('exam_term_id', $term->id)->where('class_id', $plan->class_id)->where('name', $round->name)->exists()) {
-                throw ValidationException::withMessages(['mappings.'.$round->code.'.exam_id' => $round->name.': an exam with this name already exists for the class and term. Link it explicitly if it matches, or rename this draft round.']);
+            } else {
+                $nameKey = mb_strtolower(trim($round->name));
+                $sameName = Exam::where('academic_year_id', $plan->academic_year_id)
+                    ->where('class_id', $plan->class_id)->where('name', $round->name)->count()
+                    + ($plannedExamNames[$nameKey] ?? 0);
+                if ($sameName >= 5) {
+                    throw ValidationException::withMessages(['mappings.'.$round->code.'.exam_id' => $round->name.': this name is already used five times in the academic year. Link a matching draft exam or choose another name.']);
+                }
+                $plannedExamNames[$nameKey] = ($plannedExamNames[$nameKey] ?? 0) + 1;
             }
             $rows[] = ['code' => $round->code, 'name' => $round->name, 'weight' => $round->weight,
                 'components' => $round->code === 'ut2' ? ['notebook' => $round->notebook_weight, 'oral' => $round->oral_weight, 'written' => $round->written_weight] : null,

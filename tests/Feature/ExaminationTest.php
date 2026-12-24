@@ -145,17 +145,20 @@ class ExaminationTest extends TestCase
         $this->put('/examinations/terms/'.$c['term']->id, ['name' => 'Updated', 'academic_year_id' => $c['year']->id])->assertSessionHasErrors('academic_year_id');
     }
 
-    public function test_term_names_are_unique_per_year_and_exam_names_per_term_and_class(): void
+    public function test_term_names_are_unique_per_year_and_exam_names_allow_five_per_academic_year_and_class(): void
     {
         $u = $this->admin();
         $c = $this->context($u);
         $this->exam($u, $c);
         $this->actingAs($u)->post('/examinations/terms', ['academic_year_id' => $c['year']->id, 'name' => 'Half Yearly'])->assertSessionHasErrors('name');
+        foreach ([2, 3, 4, 5] as $attempt) {
+            $this->post('/examinations/exams', $this->data($c))->assertRedirect();
+        }
         $this->post('/examinations/exams', $this->data($c))->assertSessionHasErrors('name');
         app(CurrentSchool::class)->set($u->school);
         $otherClass = SchoolClass::factory()->create();
         $this->post('/examinations/exams', $this->data($c, ['class_id' => $otherClass->id]))->assertRedirect();
-        $this->assertDatabaseCount('exams', 2);
+        $this->assertDatabaseCount('exams', 6);
     }
 
     public function test_open_freezes_setup_return_to_draft_and_close_are_controlled(): void
@@ -370,13 +373,13 @@ class ExaminationTest extends TestCase
         DB::table('exams')->insert([...$this->data($c, ['exam_term_id' => $other['term']->id]), 'school_id' => $u->school_id]);
     }
 
-    public function test_database_rejects_duplicate_exam_identity(): void
+    public function test_database_allows_duplicate_exam_names_with_distinct_exam_ids(): void
     {
         $u = $this->admin();
         $c = $this->context($u);
         $this->exam($u, $c);
-        $this->expectException(QueryException::class);
         DB::table('exams')->insert([...$this->data($c), 'school_id' => $u->school_id]);
+        $this->assertDatabaseCount('exams', 2);
     }
 
     public function test_database_rejects_invalid_exam_dates(): void

@@ -87,7 +87,7 @@ class ExamSubjectService
                 }
             }
             // Curriculum values are copied only at creation, never dynamically inherited afterwards.
-            $base = $creating ? $allocation->only(MarksConfiguration::FIELDS) : $record->only(MarksConfiguration::FIELDS);
+            $base = $creating ? $allocation->only(MarksConfiguration::FIELDS) : $record->only(ExamMarksConfiguration::FIELDS);
             $record->fill(ExamMarksConfiguration::validate($data, $base));
             if (! $creating && ! $record->isDirty()) {
                 return $record;
@@ -112,7 +112,7 @@ class ExamSubjectService
                 return;
             }
             if ($status === ExamSubjectStatus::Active) {
-                ExamMarksConfiguration::validate($record->only(MarksConfiguration::FIELDS));
+                ExamMarksConfiguration::validate($record->only(ExamMarksConfiguration::FIELDS));
             }
             $before = $record->only(ExamSubject::AUDIT_FIELDS);
             $record->status = $status;
@@ -131,7 +131,7 @@ class ExamSubjectService
             if ($subject->classSubject->status !== ClassSubjectStatus::Active || $subject->classSubject->subject->status !== SubjectStatus::Active) {
                 throw ValidationException::withMessages(['subjects' => 'Every active exam subject must have an active curriculum allocation and subject.']);
             }
-            ExamMarksConfiguration::validate($subject->only(MarksConfiguration::FIELDS));
+            ExamMarksConfiguration::validate($subject->only(ExamMarksConfiguration::FIELDS));
         }
     }
 }

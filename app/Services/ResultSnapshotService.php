@@ -56,7 +56,7 @@ class ResultSnapshotService
                 $record->save();
                 foreach ($row['subjects'] as $subject) {
                     $child = new StudentResultSubject;
-                    $fields = ['subject_id', 'subject_name', 'exam_subject_id', 'marks_id', 'marks_version', 'theory_marks', 'practical_marks', 'theory_max_marks', 'practical_max_marks', 'passing_marks', 'max_marks', 'obtained_marks', 'percentage', 'grade', 'grade_point', 'grade_rule_id', 'grade_min_percentage', 'grade_max_percentage', 'grade_remarks', 'is_absent', 'result_status', 'remarks'];
+                    $fields = ['subject_id', 'subject_name', 'exam_subject_id', 'marks_id', 'marks_version', 'theory_marks', 'practical_marks', 'notebook_marks', 'oral_marks', 'written_marks', 'theory_max_marks', 'practical_max_marks', 'notebook_max_marks', 'oral_max_marks', 'written_max_marks', 'passing_marks', 'max_marks', 'obtained_marks', 'percentage', 'grade', 'grade_point', 'grade_rule_id', 'grade_min_percentage', 'grade_max_percentage', 'grade_remarks', 'is_absent', 'result_status', 'remarks'];
                     $child->forceFill(array_intersect_key($subject, array_flip($fields)) + ['student_result_id' => $record->id]);
                     $child->save();
                 }

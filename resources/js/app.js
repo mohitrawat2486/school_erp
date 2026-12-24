@@ -154,6 +154,17 @@ document.querySelectorAll('[data-marks-row]').forEach((row) => {
     const fields = [...row.querySelectorAll('[data-marks-component]')];
     const absent = row.querySelector('[data-marks-absent]');
     if (!absent) return;
+    const grade = row.querySelector('[data-grade-input]');
+    if (grade) {
+        const refreshGrade = () => {
+            grade.disabled = absent.checked;
+            row.querySelector('[data-marks-total]').textContent = absent.checked ? 'Absent' : grade.value ? 'Graded' : 'Incomplete';
+        };
+        grade.addEventListener('change', refreshGrade);
+        absent.addEventListener('change', refreshGrade);
+        refreshGrade();
+        return;
+    }
     const editingPattern = /^(?:\d{1,4}(?:\.\d{0,2})?)?$/;
     const completePattern = /^\d{1,4}(?:\.\d{1,2})?$/;
     fields.forEach((field) => {

@@ -159,7 +159,9 @@ class TeacherWorkspaceTest extends TestCase
         $state = ['directory' => ['status' => 'ACTIVE', 'page' => 2, 'tables' => ['page' => ['search' => 'Ananya', 'length' => 10]]]];
         $this->actingAs($c['admin'])->get('/teachers/'.$c['teacher']->id.'?'.http_build_query($state))->assertOk()->assertSee('View teacher assignments');
         $this->get('/teachers/'.$c['teacher']->id.'/edit?'.http_build_query($state))->assertOk()->assertSee('name="directory[tables][page][search]"', false);
-        $response = $this->put('/teachers/'.$c['teacher']->id, ['specialization' => 'Physics'] + $state)->assertRedirect();
+        $response = $this->put('/teachers/'.$c['teacher']->id, [
+            'specialization' => 'Physics', 'qualification' => 'M.Ed.', 'experience' => '6.50',
+        ] + $state)->assertSessionHasNoErrors()->assertRedirect();
         $this->assertStringContainsString('directory%5Bpage%5D=2', $response->headers->get('Location'));
         $this->assertSame('Physics', $c['teacher']->fresh()->specialization);
     }

@@ -6,6 +6,7 @@ use App\Enums\ExamStatus;
 use App\Enums\StudentMarkStatus;
 use App\Models\Exam;
 use App\Models\ExamSubject;
+use App\Models\GradingScheme;
 use App\Models\School;
 use App\Models\Section;
 use App\Models\StudentEnrollment;
@@ -31,6 +32,58 @@ class MarksEntryService
         return in_array($subject->exam->status, [ExamStatus::Open, ExamStatus::MarksEntry], true) && $subject->exam->academicYear->status->value === 'ACTIVE' && $subject->status->value === 'ACTIVE' && $subject->exam->schoolClass->status->value === 'ACTIVE' && $subject->exam->examTerm->status->value === 'ACTIVE' && $subject->classSubject->status->value === 'ACTIVE' && $subject->subject->status->value === 'ACTIVE';
     }
 
+    public function canSetScale(User $actor, ExamSubject $subject): bool
+    {
+        if (! $actor->can('marks.enter') || ! $this->writable($subject)) {
+            return false;
+        }
+        $access = app(MarksAccess::class);
+
+        // A subject uses one scale across all sections of this exam.
+        return $access->elevated($actor) || $actor->can('exam.update')
+            || Section::eligible()->where('class_id', $subject->class_id)->get()
+                ->every(fn ($section) => $access->canEnterSection($actor, $subject, $section));
+    }
+
+    public function setScale(User $actor, ExamSubject $subject, Section $section, ?int $schemeId): void
+    {
+        DB::transaction(function () use ($actor, $subject, $section, $schemeId) {
+            School::whereKey(app(CurrentSchool::class)->id())->lockForUpdate()->firstOrFail();
+            $actor = $actor->fresh();
+            $subject = ExamSubject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
+            $section = Section::eligible()->where('class_id', $subject->class_id)->findOrFail($section->id);
+            $access = app(MarksAccess::class);
+            $access->authorize($actor, $subject, $section->id);
+            abort_unless($access->canEnterSection($actor, $subject, $section) && $this->canSetScale($actor, $subject), 403);
+
+            $entered = $subject->studentMarks()->where(function ($query) {
+                $query->where('status', '!=', 'DRAFT')->orWhere('is_absent', true)->orWhere('is_not_evaluated', true)
+                    ->orWhereNotNull('direct_grade');
+                foreach (MarksConfiguration::markFields() as $field) {
+                    $query->orWhereNotNull($field);
+                }
+            })->exists();
+            if ($entered) {
+                throw ValidationException::withMessages(['grading_scheme_id' => 'This subject already has entries. Clear draft scores in all sections before changing its grading method.']);
+            }
+            $scale = null;
+            if ($schemeId !== null) {
+                $scheme = GradingScheme::where('status', 'ACTIVE')->findOrFail($schemeId);
+                app(GradingSchemeService::class)->assertComplete($scheme);
+                // Keep the chosen scale stable if the school later revises the scheme.
+                $scale = $scheme->only(['id', 'name', 'lock_version']) + [
+                    'rules' => $scheme->rules()->orderByDesc('min_percentage')
+                        ->get(['id', 'grade', 'grade_point', 'min_percentage', 'max_percentage', 'remarks'])->toArray(),
+                ];
+            }
+            $before = $subject->only(ExamSubject::AUDIT_FIELDS);
+            $subject->grade_scale = $scale;
+            $subject->save();
+            app(AuditLogger::class)->record($actor, 'EXAM_SUBJECT_GRADING_CHANGED', 'exam_subject', $subject->id,
+                $before, $subject->only(ExamSubject::AUDIT_FIELDS), 'examinations');
+        });
+    }
+
     public function roster(ExamSubject $subject, Section $section)
     {
         return StudentEnrollment::with('student')->where('academic_year_id', $subject->academic_year_id)->where('class_id', $subject->class_id)->where('section_id', $section->id)->where('status', 'ACTIVE')->whereHas('student', fn ($q) => $q->where('status', 'ACTIVE'));
@@ -39,7 +92,15 @@ class MarksEntryService
     public function save(User $actor, ExamSubject $subject, Section $section, array $data, int $maxRows = 20): void
     {
         abort_unless((int) $subject->school_id === app(CurrentSchool::class)->id() && (int) $section->school_id === app(CurrentSchool::class)->id(), 403);
-        Validator::make($data, ['action' => 'required|in:draft,submit', 'rows' => 'required|array|min:1|max:'.$maxRows, 'rows.*' => 'array:enrollment_id,version,theory_marks,practical_marks,is_absent,is_not_evaluated,remarks', 'rows.*.enrollment_id' => 'required|integer|distinct|min:1', 'rows.*.version' => 'required|integer|min:0', 'rows.*.is_absent' => 'required|boolean', 'rows.*.is_not_evaluated' => 'sometimes|boolean', 'rows.*.remarks' => 'nullable|string|max:500', 'rows.*.theory_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99', 'rows.*.practical_marks' => 'nullable|numeric|decimal:0,2|between:0,9999.99'])->validate();
+        $rowFields = ['enrollment_id', 'version', 'is_absent', 'is_not_evaluated', 'remarks', 'direct_grade'];
+        $rules = ['action' => 'required|in:draft,submit', 'rows' => 'required|array|min:1|max:'.$maxRows, 'rows.*.enrollment_id' => 'required|integer|distinct|min:1', 'rows.*.version' => 'required|integer|min:0', 'rows.*.is_absent' => 'required|boolean', 'rows.*.is_not_evaluated' => 'sometimes|boolean', 'rows.*.remarks' => 'nullable|string|max:500'];
+        $rules['rows.*.direct_grade'] = 'nullable|string|max:20';
+        foreach (MarksConfiguration::markFields() as $field) {
+            $rowFields[] = $field;
+            $rules['rows.*.'.$field] = 'nullable|numeric|decimal:0,2|between:0,9999.99';
+        }
+        $rules['rows.*'] = 'array:'.implode(',', $rowFields);
+        Validator::make($data, $rules)->validate();
         DB::transaction(function () use ($actor, $subject, $section, $data) {
             School::whereKey(app(CurrentSchool::class)->id())->lockForUpdate()->firstOrFail();
             $actor = $actor->fresh();
@@ -75,11 +136,18 @@ class MarksEntryService
                 if ($absent && $notEvaluated) {
                     throw ValidationException::withMessages(["rows.$index" => 'A student cannot be both absent and not evaluated.']);
                 }
-                $values = [];
-                $complete = true;
-                foreach (['theory', 'practical'] as $component) {
+                $grade = $row['direct_grade'] ?? null;
+                if ($grade !== null) {
+                    if (! $subject->isGradeOnly() || $absent || $notEvaluated) {
+                        throw ValidationException::withMessages(["rows.$index.direct_grade" => 'Grades are only allowed for evaluated students in grade-only subjects.']);
+                    }
+                    $subject->gradeRule($grade);
+                }
+                $values = ['direct_grade' => $grade];
+                $complete = ! $subject->isGradeOnly() || $absent || $notEvaluated || $grade !== null;
+                foreach (MarksConfiguration::LABELS as $component => $label) {
                     $field = $component.'_marks';
-                    $max = $subject->{$component.'_max_marks'};
+                    $max = $subject->isGradeOnly() ? null : $subject->{$component.'_max_marks'};
                     $value = $row[$field] ?? null;
                     if ($value !== null && ($absent || $notEvaluated || $max === null || $this->hundredths($value) > $this->hundredths($max))) {
                         throw ValidationException::withMessages(["rows.$index.$field" => 'Enter a value within the configured component maximum, or leave blank when absent/unused.']);
@@ -90,9 +158,10 @@ class MarksEntryService
                     $values[$field] = $value;
                 }
                 if ($data['action'] === 'submit' && ! $complete) {
-                    throw ValidationException::withMessages(["rows.$index" => 'Complete every configured component or mark the student absent before submitting.']);
+                    throw ValidationException::withMessages(["rows.$index" => $subject->isGradeOnly() ? 'Choose a grade for each evaluated student before submitting.' : 'Complete every configured component or mark the student absent before submitting.']);
                 }
-                $values['total_marks'] = (! $absent && $complete) ? MarksConfiguration::total(['theory_max_marks' => $values['theory_marks'], 'practical_max_marks' => $values['practical_marks']]) : null;
+                $values['total_marks'] = $complete && ! $absent && ! $notEvaluated
+                    ? MarksConfiguration::total($values, '_marks') : null;
                 $values['is_absent'] = $absent;
                 $values['is_not_evaluated'] = $notEvaluated;
                 $values['remarks'] = $row['remarks'] ?? null;

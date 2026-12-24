@@ -23,7 +23,7 @@ class ClassResultWorkbook
         if ((clone $query)->count() > (int) config('exports.max_subject_rows', 100000)) {
             throw ValidationException::withMessages(['results' => 'Choose a smaller section or search selection for this detailed export.']);
         }
-        $subjects = (clone $query)->select('subject_id')->selectRaw('MIN(subject_name) as subject_name')->groupBy('subject_id')->orderBy('subject_id')->get();
+        $subjects = (clone $query)->select('subject_id')->selectRaw('MIN(subject_name) as subject_name, MAX(max_marks) as maximum')->groupBy('subject_id')->orderBy('subject_id')->get();
         if ($subjects->count() > (int) config('exports.max_subject_columns', 500)) {
             throw ValidationException::withMessages(['results' => 'This export exceeds the supported number of subject columns.']);
         }
@@ -34,8 +34,9 @@ class ClassResultWorkbook
             $used[$name] = ($used[$name] ?? 0) + 1;
             $labels[$subject->subject_id] = $name.($used[$name] > 1 ? ' ('.$used[$name].')' : '');
         }
-        $summary = ['Roll Number', 'Admission Number', 'Student Name', 'Section', ...array_map(fn ($name) => $name.' (Marks)', array_values($labels)), 'Total', 'Maximum', 'Percentage', 'Grade', 'Grade Point', 'Result', 'Rank', 'Academic Year', 'Exam', 'Class', 'Version', 'Published'];
-        $details = ['Roll Number', 'Admission Number', 'Student Name', 'Section', 'Subject', 'Theory Marks', 'Theory Maximum', 'Practical Marks', 'Practical Maximum', 'Subject Total', 'Subject Maximum', 'Percentage', 'Passing Marks', 'Grade', 'Grade Point', 'Result', 'Absent', 'Remarks', 'Academic Year', 'Exam', 'Class', 'Version', 'Published'];
+        $headings = $subjects->map(fn ($subject) => $labels[$subject->subject_id].($subject->maximum === null ? ' (Grade)' : ' (Marks)'))->all();
+        $summary = ['Roll Number', 'Admission Number', 'Student Name', 'Section', ...$headings, 'Total', 'Maximum', 'Percentage', 'Grade', 'Grade Point', 'Result', 'Rank', 'Academic Year', 'Exam', 'Class', 'Version', 'Published'];
+        $details = ['Roll Number', 'Admission Number', 'Student Name', 'Section', 'Subject', 'Theory Marks', 'Theory Maximum', 'Practical Marks', 'Practical Maximum', 'Notebook Assessment', 'Notebook Maximum', 'Oral Assessment', 'Oral Maximum', 'Written Exam', 'Written Maximum', 'Subject Total', 'Subject Maximum', 'Percentage', 'Passing Marks', 'Grade', 'Grade Point', 'Result', 'Absent', 'Remarks', 'Academic Year', 'Exam', 'Class', 'Version', 'Published'];
         $path = tempnam(sys_get_temp_dir(), 'school-results-');
         if ($path === false) {
             throw new \RuntimeException('Cannot allocate the workbook file.');
@@ -62,19 +63,19 @@ class ClassResultWorkbook
                     $marks = [];
                     foreach ($labels as $id => $name) {
                         $subject = $byId->get($id);
-                        $marks[] = $subject?->is_absent ? 'ABSENT' : $subject?->obtained_marks;
+                        $marks[] = $subject?->is_absent ? 'ABSENT' : ($subject?->obtained_marks ?? $subject?->grade);
                     }
                     $values = [$r->roll_number, $admission, $r->student_name, $r->section_name, ...$marks, $r->obtained_marks, $r->total_max_marks, $r->percentage, $r->grade, $r->grade_point, $r->result_status, $r->rank, $r->academic_year_name, $r->exam_name, $r->class_name, $r->version, $r->published_at->format('Y-m-d H:i:s')];
                     $numeric = [0 => 0, $totalColumn => 2, $totalColumn + 1 => 2, $totalColumn + 2 => 3, $totalColumn + 4 => 2, $totalColumn + 6 => 0, $totalColumn + 10 => 0];
                     foreach ($marks as $i => $value) {
-                        if ($value !== null && $value !== 'ABSENT') {
+                        if ($subjects[$i]->maximum !== null && $value !== null && $value !== 'ABSENT') {
                             $numeric[4 + $i] = 2;
                         }
                     }
                     $this->row($main, $row++, $values, $numeric);
                     foreach ($r->subjects->sortBy('subject_id') as $subject) {
-                        $values = [$r->roll_number, $admission, $r->student_name, $r->section_name, $labels[$subject->subject_id], $subject->theory_marks, $subject->theory_max_marks, $subject->practical_marks, $subject->practical_max_marks, $subject->obtained_marks, $subject->max_marks, $subject->percentage, $subject->passing_marks, $subject->grade, $subject->grade_point, $subject->result_status, $subject->is_absent ? 'Yes' : 'No', $subject->remarks, $r->academic_year_name, $r->exam_name, $r->class_name, $r->version, $r->published_at->format('Y-m-d H:i:s')];
-                        $this->row($detail, $detailRow++, $values, [0 => 0, 5 => 2, 6 => 2, 7 => 2, 8 => 2, 9 => 2, 10 => 2, 11 => 3, 12 => 2, 14 => 2, 21 => 0]);
+                        $values = [$r->roll_number, $admission, $r->student_name, $r->section_name, $labels[$subject->subject_id], $subject->theory_marks, $subject->theory_max_marks, $subject->practical_marks, $subject->practical_max_marks, $subject->notebook_marks, $subject->notebook_max_marks, $subject->oral_marks, $subject->oral_max_marks, $subject->written_marks, $subject->written_max_marks, $subject->obtained_marks, $subject->max_marks, $subject->percentage, $subject->passing_marks, $subject->grade, $subject->grade_point, $subject->result_status, $subject->is_absent ? 'Yes' : 'No', $subject->remarks, $r->academic_year_name, $r->exam_name, $r->class_name, $r->version, $r->published_at->format('Y-m-d H:i:s')];
+                        $this->row($detail, $detailRow++, $values, [0 => 0, 5 => 2, 6 => 2, 7 => 2, 8 => 2, 9 => 2, 10 => 2, 11 => 2, 12 => 2, 13 => 2, 14 => 2, 15 => 2, 16 => 2, 17 => 3, 18 => 2, 20 => 2, 27 => 0]);
                     }
                 }
             }
@@ -82,7 +83,7 @@ class ClassResultWorkbook
             $this->finishSheet($detail, count($details), $detailRow - 1);
             $info = $this->startSheet($folder.'/info.xml', ['Field', 'Value'], 0);
             $first = $results->first();
-            $infoRows = [['Academic Year', $first->academic_year_name], ['Exam', $first->exam_name], ['Class', $first->class_name], ['Students', (string) $results->count()], ['Source', 'Immutable published result snapshots'], ['Ranks', 'Original published class ranks; filters do not recalculate ranks.'], ['Admission Numbers', 'Older publications without a captured admission number are explicitly marked.'], ['Subject Marks', 'Summary cells show saved subject totals; ABSENT is distinct from numeric zero.'], ['Detailed Sheet', 'Subject Results includes components, maxima, passing marks and saved remarks.'], ['Repeated Names', 'Repeated subject names are numbered in stable subject order.']];
+            $infoRows = [['Academic Year', $first->academic_year_name], ['Exam', $first->exam_name], ['Class', $first->class_name], ['Students', (string) $results->count()], ['Source', 'Immutable published result snapshots'], ['Ranks', 'Original published class ranks; filters do not recalculate ranks.'], ['Admission Numbers', 'Older publications without a captured admission number are explicitly marked.'], ['Subject Marks', 'Summary cells show saved totals or direct grades. ABSENT is distinct from numeric zero.'], ['Detailed Sheet', 'Subject Results includes components, maxima, passing marks and saved remarks.'], ['Repeated Names', 'Repeated subject names are numbered in stable subject order.']];
             foreach ($infoRows as $i => $values) {
                 $this->row($info, $i + 2, $values, []);
             }

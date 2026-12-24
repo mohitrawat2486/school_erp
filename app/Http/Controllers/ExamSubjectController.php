@@ -11,6 +11,7 @@ use App\Models\Exam;
 use App\Models\ExamSubject;
 use App\Services\ExamSubjectDirectory;
 use App\Services\ExamSubjectService;
+use App\Support\ExamMarksConfiguration;
 use App\Support\MarksConfiguration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,7 +61,7 @@ class ExamSubjectController extends Controller
     {
         Gate::authorize('update', $exam_subject);
 
-        return view('exam-subjects.form', ['record' => $exam_subject, 'exam' => $exam_subject->exam, 'allocation' => $exam_subject->classSubject->load('subject'), 'defaults' => $exam_subject->only(MarksConfiguration::FIELDS)]);
+        return view('exam-subjects.form', ['record' => $exam_subject, 'exam' => $exam_subject->exam, 'allocation' => $exam_subject->classSubject->load('subject'), 'defaults' => $exam_subject->only(ExamMarksConfiguration::FIELDS)]);
     }
 
     public function update(SaveExamSubjectRequest $request, ExamSubject $exam_subject, ExamSubjectService $service): RedirectResponse

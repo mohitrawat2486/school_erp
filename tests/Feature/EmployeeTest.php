@@ -34,7 +34,7 @@ class EmployeeTest extends TestCase
 
     private function payload(array $extra = []): array
     {
-        return array_merge(['aadhaar_number' => '234567890123', 'employee_number' => 'EMP/001', 'first_name' => 'Alex', 'last_name' => 'Sharma', 'employee_type' => 'ACCOUNTANT', 'joining_date' => '2020-04-01'], $extra);
+        return array_merge(['aadhaar_number' => '234567890123', 'phone' => '9876543210', 'employee_number' => 'EMP/001', 'first_name' => 'Alex', 'last_name' => 'Sharma', 'employee_type' => 'ACCOUNTANT', 'joining_date' => '2020-04-01'], $extra);
     }
 
     private function employee(User $owner, array $extra = []): Employee
@@ -56,15 +56,41 @@ class EmployeeTest extends TestCase
         $admin = $this->admin();
         $this->actingAs($admin)->get('/employees')->assertOk();
         $this->get('/employees/create')->assertOk()->assertSee('Add Employee');
-        $this->post('/employees', $this->payload(['email' => 'office@example.test', 'date_of_birth' => '1988-05-01']))->assertRedirect();
+        $this->post('/employees', $this->payload(['email' => 'office@example.test', 'date_of_birth' => '1988-05-01']))->assertSessionHasNoErrors()->assertRedirect();
         $id = DB::table('employees')->value('id');
         $this->get('/employees/'.$id)->assertOk()->assertSee('Alex Sharma')->assertSee('Accountant');
         $this->get('/employees/'.$id.'/edit')->assertOk();
-        $this->put('/employees/'.$id, $this->payload(['first_name' => 'Updated', 'department' => 'Finance']))->assertRedirect();
+        $this->put('/employees/'.$id, $this->payload(['first_name' => 'Updated', 'department' => 'Finance']))->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('employees', ['id' => $id, 'school_id' => $admin->school_id, 'first_name' => 'Updated', 'department' => 'Finance', 'status' => 'ACTIVE']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'EMPLOYEE_CREATED', 'entity_id' => $id, 'module' => 'employees']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'EMPLOYEE_UPDATED', 'entity_id' => $id]);
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_edit_identifies_missing_details_and_allows_completion_of_an_existing_record(): void
+    {
+        $admin = $this->admin();
+        $employee = $this->employee($admin, ['phone' => null, 'aadhaar_number' => null]);
+        $url = '/employees/'.$employee->id;
+
+        $this->actingAs($admin)->get($url.'/preview')->assertOk()->assertSee('Not recorded');
+        $this->get($url.'/edit')->assertOk()
+            ->assertSee('href="#aadhaar_number"', false)
+            ->assertSee('href="#phone"', false);
+        $response = $this->from($url.'/edit')->put($url, $this->payload([
+            'phone' => '', 'alternate_phone' => '9876543211', 'aadhaar_number' => '',
+        ]))->assertRedirect($url.'/edit');
+        $cookie = $response->getCookie(config('session.cookie'));
+        $this->withCookie($cookie->getName(), $cookie->getValue())->get($url.'/edit')->assertOk()
+            ->assertSee('Enter the primary phone number.')
+            ->assertSee('Enter the 12-digit Aadhaar number.')
+            ->assertSee('9876543211');
+        $this->put($url, $this->payload())->assertSessionHasNoErrors()->assertRedirect($url);
+        $this->get($url.'/edit')->assertOk()
+            ->assertDontSee('href="#aadhaar_number"', false)
+            ->assertDontSee('href="#phone"', false);
+        $this->get($url.'/preview')->assertOk()->assertSee('9876543210')
+            ->assertSee('XXXX XXXX 0123')->assertDontSee('234567890123');
     }
 
     public function test_invalid_fields_and_direct_status_changes_are_rejected(): void
@@ -133,6 +159,18 @@ class EmployeeTest extends TestCase
         $this->post('/employees/'.$employee->id.'/deactivate')->assertForbidden();
     }
 
+    public function test_unavailable_employee_links_offer_a_way_back_to_the_directory(): void
+    {
+        $admin = $this->admin();
+        $url = '/employees/999999999';
+        $this->get($url)->assertRedirect('/login');
+        $this->actingAs($admin)->get($url)->assertNotFound()
+            ->assertViewIs('employees.unavailable')
+            ->assertSee('Employee record unavailable')->assertSee('href="/employees"', false);
+        $this->getJson($url)->assertNotFound()->assertJsonStructure(['message']);
+        $this->get($url.'/edit')->assertNotFound()->assertDontSee('Back to employee list');
+    }
+
     public function test_foreign_employee_ids_are_not_resolved_for_any_endpoint(): void
     {
         $admin = $this->admin();
@@ -140,7 +178,8 @@ class EmployeeTest extends TestCase
         $foreign = $this->employee($other, ['first_name' => 'FOREIGN_SECRET']);
         $url = '/employees/'.$foreign->id;
         $this->actingAs($admin)->get('/employees')->assertOk()->assertDontSee('FOREIGN_SECRET');
-        foreach (['', '/edit', '/photo'] as $suffix) {
+        $this->get($url)->assertNotFound()->assertViewIs('employees.unavailable')->assertDontSee('FOREIGN_SECRET');
+        foreach (['/edit', '/photo'] as $suffix) {
             $this->get($url.$suffix)->assertNotFound();
         }
         $this->put($url, $this->payload())->assertNotFound();

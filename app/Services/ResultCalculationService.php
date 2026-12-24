@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Exam;
+use App\Models\ExamSubject;
 use App\Models\GradeRule;
 use App\Models\GradingScheme;
 use App\Models\School;
@@ -11,6 +12,8 @@ use App\Models\StudentEnrollment;
 use App\Models\StudentMark;
 use App\Models\User;
 use App\Support\CurrentSchool;
+use App\Support\ExamMarksConfiguration;
+use App\Support\MarksConfiguration;
 use App\Support\ResultMath;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -66,7 +69,7 @@ class ResultCalculationService
         $obtained = 0;
         $absent = $marks['is_absent'];
         $components = [];
-        foreach (['theory', 'practical'] as $part) {
+        foreach (MarksConfiguration::LABELS as $part => $label) {
             $max = $configuration[$part.'_max_marks'] ?? null;
             $value = $marks[$part.'_marks'] ?? null;
             if ($max === null) {
@@ -74,18 +77,18 @@ class ResultCalculationService
                     throw ValidationException::withMessages([$part.'_marks' => 'Unused components cannot contain marks.']);
                 }
                 $components[$part.'_marks'] = null;
-                $components[$part.'_max_marks'] = $max === null ? null : ResultMath::decimal(ResultMath::units($max, $part.'_max_marks', 999999));
+                $components[$part.'_max_marks'] = null;
 
                 continue;
             }
             $maxUnits = ResultMath::units($max, $part.'_max_marks', 999999);
             $maximum += $maxUnits;
+            $components[$part.'_max_marks'] = ResultMath::decimal($maxUnits);
             if ($absent) {
                 if ($value !== null) {
                     throw ValidationException::withMessages([$part.'_marks' => 'Absent students cannot have numeric component marks.']);
                 }
                 $components[$part.'_marks'] = null;
-                $components[$part.'_max_marks'] = $max === null ? null : ResultMath::decimal(ResultMath::units($max, $part.'_max_marks', 999999));
 
                 continue;
             }
@@ -95,7 +98,6 @@ class ResultCalculationService
             }
             $obtained += $units;
             $components[$part.'_marks'] = ResultMath::decimal($units);
-            $components[$part.'_max_marks'] = ResultMath::decimal($maxUnits);
         }
         $passing = ResultMath::units($configuration['passing_marks'] ?? null, 'passing_marks', 999999);
         if ($maximum === 0 || $passing > $maximum) {
@@ -104,6 +106,23 @@ class ResultCalculationService
         $status = $this->calculatePassFail(ResultMath::decimal($obtained), ResultMath::decimal($passing), $absent);
 
         return $components + ['max_marks' => ResultMath::decimal($maximum), 'obtained_marks' => ResultMath::decimal($obtained), 'percentage' => $this->calculatePercentage(ResultMath::decimal($obtained), ResultMath::decimal($maximum)), 'passing_marks' => ResultMath::decimal($passing), 'is_absent' => $absent, 'result_status' => $status];
+    }
+
+    private function directGrade(StudentMark $mark, ExamSubject $subject): array
+    {
+        if ($mark->total_marks !== null || array_filter($mark->only(MarksConfiguration::markFields()), fn ($value) => $value !== null)
+            || ($mark->is_absent && $mark->direct_grade !== null)) {
+            throw ValidationException::withMessages(['marks' => 'A grade-only subject contains conflicting marks.']);
+        }
+        $rule = $mark->is_absent ? null : $subject->gradeRule($mark->direct_grade ?? '');
+
+        return [
+            'max_marks' => null, 'obtained_marks' => null, 'passing_marks' => null, 'percentage' => null,
+            'is_absent' => $mark->is_absent, 'result_status' => $mark->is_absent ? 'ABSENT' : 'GRADED',
+            'grade' => $rule['grade'] ?? null, 'grade_rule_id' => $rule['id'] ?? null,
+            'grade_point' => $rule['grade_point'] ?? null, 'grade_remarks' => $rule['remarks'] ?? null,
+            'grade_min_percentage' => $rule['min_percentage'] ?? null, 'grade_max_percentage' => $rule['max_percentage'] ?? null,
+        ];
     }
 
     public function calculateTotal(array $subjects): array
@@ -217,13 +236,30 @@ class ResultCalculationService
                         if ($mark->is_not_evaluated) {
                             throw ValidationException::withMessages(['marks' => 'Resolve every Not Evaluated student before calculating official results.']);
                         }
-                        $row = $this->calculateSubjectResult($mark->only(['theory_marks', 'practical_marks', 'is_absent']), $subject->only(['theory_max_marks', 'practical_max_marks', 'passing_marks']));
+                        $identity = ['subject_id' => $subject->subject_id, 'exam_subject_id' => $subject->id,
+                            'subject_name' => $subject->subject->name, 'marks_id' => $mark->id,
+                            'marks_version' => $mark->lock_version, 'remarks' => $mark->remarks];
+                        if ($subject->isGradeOnly()) {
+                            $rows[] = $this->directGrade($mark, $subject) + $identity;
+                            continue;
+                        }
+                        if ($mark->direct_grade !== null) {
+                            throw ValidationException::withMessages(['marks' => 'Numeric subjects cannot contain direct grades.']);
+                        }
+                        $row = $this->calculateSubjectResult(
+                            $mark->only([...MarksConfiguration::markFields(), 'is_absent']),
+                            $subject->only(ExamMarksConfiguration::FIELDS)
+                        );
                         if ($mark->total_marks !== ($row['is_absent'] ? null : $row['obtained_marks'])) {
                             throw ValidationException::withMessages(['marks' => 'Saved total marks do not match their components.']);
                         }
-                        $rows[] = $row + $this->gradeFromRules($rules, $row['percentage']) + ['subject_id' => $subject->subject_id, 'exam_subject_id' => $subject->id, 'subject_name' => $subject->subject->name, 'marks_id' => $mark->id, 'marks_version' => $mark->lock_version, 'remarks' => $mark->remarks];
+                        $rows[] = $row + $this->gradeFromRules($rules, $row['percentage']) + $identity;
                     }
-                    $total = $this->calculateTotal($rows);
+                    $numeric = array_filter($rows, fn ($row) => $row['max_marks'] !== null);
+                    if (! $numeric) {
+                        throw ValidationException::withMessages(['subjects' => 'An overall percentage and rank require at least one subject with numeric marks.']);
+                    }
+                    $total = $this->calculateTotal($numeric);
                     $results[] = $total + $this->gradeFromRules($rules, $total['percentage']) + ['school_id' => $exam->school_id, 'academic_year_id' => $exam->academic_year_id, 'exam_id' => $exam->id, 'class_id' => $exam->class_id, 'section_id' => $enrollment->section_id, 'student_id' => $enrollment->student_id, 'enrollment_id' => $enrollment->id, 'student_name' => $enrollment->student->fullName(), 'admission_number' => $enrollment->student->admission_number, 'date_of_birth' => $enrollment->student->date_of_birth?->format('Y-m-d'), 'roll_number' => $enrollment->roll_number, 'grading_scheme_id' => $scheme->id, 'grading_scheme_name' => $scheme->name, 'grading_scheme_version' => $scheme->lock_version, 'subjects' => $rows];
                 }
             });

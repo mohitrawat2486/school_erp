@@ -10,6 +10,33 @@ final class MarksConfiguration
 {
     public const FIELDS = ['theory_max_marks', 'practical_max_marks', 'passing_marks'];
 
+    public const LABELS = [
+        'theory' => 'Theory',
+        'practical' => 'Practical',
+        'notebook' => 'Notebook Assessment',
+        'oral' => 'Oral Assessment',
+        'written' => 'Written Exam',
+    ];
+
+    public static function markFields(): array
+    {
+        return array_map(fn ($part) => $part.'_marks', array_keys(self::LABELS));
+    }
+
+    public static function componentsFor(iterable $subjects): array
+    {
+        $configured = [];
+        foreach ($subjects as $subject) {
+            foreach (self::LABELS as $part => $label) {
+                if (isset($subject[$part.'_max_marks'])) {
+                    $configured[$part] = $label;
+                }
+            }
+        }
+
+        return array_intersect_key(self::LABELS, $configured);
+    }
+
     public static function merge(array $data, array $base = []): array
     {
         return array_replace(array_fill_keys(self::FIELDS, null), Arr::only($base, self::FIELDS), Arr::only($data, self::FIELDS));
@@ -51,13 +78,18 @@ final class MarksConfiguration
         return $validator->validate();
     }
 
-    public static function total(array $data): ?string
+    public static function total(array $data, string $suffix = '_max_marks'): ?string
     {
-        $data = self::merge($data);
-        if ($data['theory_max_marks'] === null && $data['practical_max_marks'] === null) {
+        $configured = false;
+        $max = 0;
+        foreach (self::LABELS as $component => $label) {
+            $value = $data[$component.$suffix] ?? null;
+            $configured = $configured || $value !== null;
+            $max += self::cents($value);
+        }
+        if (! $configured) {
             return null;
         }
-        $max = self::cents($data['theory_max_marks']) + self::cents($data['practical_max_marks']);
 
         return intdiv($max, 100).'.'.str_pad((string) ($max % 100), 2, '0', STR_PAD_LEFT);
     }

@@ -19,6 +19,14 @@ class SaveEmployeeRequest extends FormRequest
         return $employee ? $this->user()->can('update', $employee) : $this->user()->can('create', Employee::class);
     }
 
+    public function messages(): array
+    {
+        return [
+            'phone.required' => 'Enter the primary phone number.',
+            'aadhaar_number.required' => 'Enter the 12-digit Aadhaar number.',
+        ];
+    }
+
     public function rules(): array
     {
         $unique = Rule::unique('employees', 'employee_number')->where('school_id', app(CurrentSchool::class)->id());

@@ -61,7 +61,7 @@ class ClassResultTest extends TestCase
             $this->get('/class-results/select?'.http_build_query($chosen))->assertOk()->assertViewHas('field', $field);
             $chosen[$field] = $id;
         }
-        $this->get($this->url($c))->assertOk()->assertViewHas('results', fn ($r) => $r->total() === 2)->assertSee('85.00')->assertSee('Print Entire Class')->assertSee('Export Excel');
+        $this->get($this->url($c, ['report_type' => 'class_marksheet']))->assertOk()->assertViewHas('results', fn ($r) => $r->total() === 2)->assertSee('85.00')->assertSee('Print Entire Class')->assertSee('Export Excel');
     }
 
     public function test_section_result_and_name_filters_keep_published_ranks(): void

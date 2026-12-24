@@ -135,10 +135,12 @@ class MarksEntryTest extends TestCase
     public function test_elevated_access_still_requires_action_permissions(): void
     {
         $c = $this->context();
-        $viewer = $this->user($c, ['marks.view', 'marks.verify']);
+        $unassigned = $this->user($c, ['marks.view', 'marks.verify']);
+        $this->actingAs($unassigned)->get($this->url($c).'?section_id='.$c['section']->id)->assertForbidden();
+        $viewer = $this->user($c, ['marks.view', 'marks.lock']);
         $this->actingAs($viewer)->get($this->url($c).'?section_id='.$c['section']->id)->assertOk()->assertDontSee('Save draft on this page');
         $this->post($this->url($c), $this->payload($c))->assertForbidden();
-        $entrant = $this->user($c, ['marks.view', 'marks.verify', 'marks.enter']);
+        $entrant = $this->user($c, ['marks.view', 'marks.lock', 'marks.enter']);
         $this->actingAs($entrant);
         $data = $this->payload($c);
         $data['action'] = 'submit';

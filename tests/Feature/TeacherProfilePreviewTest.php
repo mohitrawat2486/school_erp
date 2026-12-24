@@ -33,7 +33,8 @@ class TeacherProfilePreviewTest extends TestCase
     {
         $c = $this->workspace();
         $state = ['directory' => ['status' => 'ACTIVE', 'page' => 2, 'tables' => ['page' => ['search' => 'Ananya', 'length' => 10]]]];
-        $this->actingAs($c['admin'])->get('/teachers')->assertOk()->assertSee('data-teacher-preview-url', false)
+        $this->actingAs($c['admin'])->get('/teachers')->assertOk()
+            ->assertSee('data-teacher-preview-url="/teachers/'.$c['profile']->id.'/preview"', false)
             ->assertSee('aria-controls="teacher-preview-dialog"', false)->assertDontSee('M.Ed.');
         $response = $this->get(route('teachers.preview', ['teacher_profile' => $c['profile']->id, ...$state]))->assertOk()
             ->assertViewIs('teachers.partials.preview')->assertSee('data-teacher-preview-content', false)
@@ -41,6 +42,7 @@ class TeacherProfilePreviewTest extends TestCase
             ->assertSee('Available for teaching assignments')->assertSee('Yes')
             ->assertSee(route('teachers.photo', $c['profile']), false)
             ->assertSee('Edit teacher profile')->assertSee('View teacher assignments')->assertSee('View employee record')
+            ->assertSee('href="/employees/'.$c['profile']->employee_id.'"', false)
             ->assertSee('Confirm deactivation')->assertSee('name="directory[tables][page][search]"', false)
             ->assertSee('directory%5Bpage%5D=2', false)->assertSee('academic_year_id='.$c['year']->id, false)
             ->assertDontSee('Open full profile')->assertDontSee('data-sidebar-root', false);
@@ -51,7 +53,8 @@ class TeacherProfilePreviewTest extends TestCase
         $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
         $c['profile']->update(['qualification' => '<script>alert("unsafe")</script>']);
         $this->get(route('teachers.preview', $c['profile']))->assertOk()->assertSee($c['profile']->qualification)->assertDontSee('<script>', false);
-        $this->get(route('teachers.show', $c['profile']))->assertOk()->assertSee('Teaching availability');
+        $this->get(route('teachers.show', $c['profile']))->assertOk()->assertSee('Teaching availability')
+            ->assertSee('href="/employees/'.$c['profile']->employee_id.'"', false);
     }
 
     public function test_permissions_control_edit_assignments_employee_link_and_status_actions_independently(): void

@@ -66,7 +66,9 @@ class EmployeeDirectoryTest extends TestCase
             'date_of_birth' => '1990-05-20', 'gender' => 'FEMALE', 'photo_path' => 'employees/private-photo.jpg',
             'address' => '<script>alert("unsafe")</script>',
         ]);
-        $this->actingAs($admin)->get('/employees')->assertOk()->assertSee('data-employee-preview-url="'.route('employees.preview', $employee).'"', false)
+        $this->actingAs($admin)->get('/employees')->assertOk()
+            ->assertSee('href="/employees/'.$employee->id.'"', false)
+            ->assertSee('data-employee-preview-url="/employees/'.$employee->id.'/preview"', false)
             ->assertSee('aria-controls="employee-preview-dialog"', false)->assertDontSee('ananya@example.test');
         $response = $this->get(route('employees.preview', $employee))->assertOk()->assertViewIs('employees.partials.preview')
             ->assertSee('data-employee-preview-content', false)->assertSee('Ananya Rao')->assertSee('XXXX XXXX 0123')

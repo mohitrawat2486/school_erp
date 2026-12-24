@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\Exam;
 use App\Models\ExamSubject;
+use App\Models\GradingScheme;
 use App\Models\StudentEnrollment;
 use App\Models\Section;
 use App\Models\Subject;
@@ -39,7 +40,7 @@ class MarksEntryController extends Controller
 
     public function index(Request $request, MarksAccess $access)
     {
-        $filters = $request->validate(['q' => 'nullable|string|max:100', 'academic_year_id' => 'nullable|integer|min:1', 'exam_id' => 'nullable|integer|min:1', 'subject_id' => 'nullable|integer|min:1', 'status' => 'nullable|in:'.implode(',', array_map(fn ($status) => $status->value, ExamStatus::cases()))]);
+        $filters = $request->validate(['q' => 'nullable|string|max:100', 'academic_year_id' => 'nullable|integer|min:1', 'exam_id' => 'nullable|integer|min:1', 'class_id' => 'nullable|integer|min:1', 'subject_id' => 'nullable|integer|min:1', 'status' => 'nullable|in:'.implode(',', array_map(fn ($status) => $status->value, ExamStatus::cases()))]);
         $available = $access->subjects($request->user());
         $query = clone $available;
         foreach (['academic_year_id', 'exam_id', 'class_id'] as $field) {
@@ -119,7 +120,7 @@ class MarksEntryController extends Controller
             if (! $mark) { $summary['incomplete']++; continue; }
             if ($mark->is_absent) { $summary['absent']++; continue; }
             if ($mark->is_not_evaluated) { $summary['not_evaluated']++; continue; }
-            if ($mark->total_marks === null) { $summary['incomplete']++; continue; }
+            if ($mark->total_marks === null && $mark->direct_grade === null) { $summary['incomplete']++; continue; }
             $summary['complete']++;
         }
         $summary['needs_review'] = $summary['incomplete'] + $summary['not_evaluated'];
@@ -138,7 +139,13 @@ class MarksEntryController extends Controller
         $examCanVerify = $subjects->isNotEmpty() && $request->user()->can('marks.verify') && ($access->elevated($request->user()) || $subjects->every(fn ($option) => $service->writable($option) && $access->canVerifySection($request->user(), $option, $section)));
 
         $canEditSubjects = $subjects->mapWithKeys(fn ($option) => [$option->id => $service->writable($option) && $request->user()->can('marks.enter') && $access->canEnterSection($request->user(), $option, $section)]);
-        return view('marks.grid-workspace', compact('years', 'year', 'classes', 'class', 'sections', 'section', 'assessments', 'exam', 'subjects', 'subject', 'requestedSubjectId', 'roster', 'marks', 'marksBySubject', 'writable', 'selectedState', 'mode', 'canEdit', 'canVerify', 'summary', 'readyToVerify', 'allVerified', 'subjectProgress', 'examReadyToVerify', 'examAllVerified', 'examCanVerify', 'canEditSubjects'));
+        $configurable = $mode === 'edit' ? $subjects->filter(fn ($option) =>
+            $canEditSubjects[$option->id] && $service->canSetScale($request->user(), $option)
+        ) : collect();
+        $schemes = $configurable->isEmpty() ? collect() : GradingScheme::where('status', 'ACTIVE')
+            ->with(['rules' => fn ($q) => $q->orderByDesc('min_percentage')])->orderBy('name')->get();
+
+        return view('marks.grid-workspace', compact('configurable', 'schemes', 'years', 'year', 'classes', 'class', 'sections', 'section', 'assessments', 'exam', 'subjects', 'subject', 'requestedSubjectId', 'roster', 'marks', 'marksBySubject', 'writable', 'selectedState', 'mode', 'canEdit', 'canVerify', 'summary', 'readyToVerify', 'allVerified', 'subjectProgress', 'examReadyToVerify', 'examAllVerified', 'examCanVerify', 'canEditSubjects'));
     }
 
     public function show(Request $request, ExamSubject $exam_subject, MarksAccess $access, MarksEntryService $service)
@@ -175,6 +182,23 @@ class MarksEntryController extends Controller
         $service->save($request->user(), $exam_subject, $section, $data, 100);
 
         return back()->with('status', $data['action'] === 'submit' ? 'Marks submitted for this subject and section.' : 'Marks draft saved for this subject and section.');
+    }
+
+    public function setGrading(Request $request, MarksEntryService $service)
+    {
+        $data = $request->validate([
+            'exam_subject_id' => 'required|integer|min:1',
+            'section_id' => 'required|integer|min:1',
+            'grading_scheme_id' => 'present|nullable|integer|min:1',
+        ]);
+        $subject = ExamSubject::findOrFail($data['exam_subject_id']);
+        $section = Section::where('class_id', $subject->class_id)->findOrFail($data['section_id']);
+        $service->setScale($request->user(), $subject, $section, $data['grading_scheme_id']);
+
+        return redirect()->route('marks.workspace', [
+            'academic_year_id' => $subject->academic_year_id, 'class_id' => $subject->class_id,
+            'section_id' => $section->id, 'exam_id' => $subject->exam_id,
+        ])->with('status', 'Grading method saved for '.$subject->subject->name.'.');
     }
 
     public function saveExamGrid(Request $request, MarksAccess $access, MarksEntryService $service)

@@ -9,6 +9,6 @@
         <div class="employee-profile-wide"><dt>Available for teaching assignments</dt><dd>{{ $profile->isEligible() ? 'Yes' : 'No' }}</dd></div>
     </dl></section>
     @can('view', $profile->employee)
-        <section class="employee-profile-card employee-profile-wide"><h3><x-icon name="employees" />Employee record</h3><p class="employee-profile-note">Personal, contact and employment information is managed in the linked employee record.</p><a href="{{ route('employees.show', $profile->employee) }}" class="employee-profile-related-link"><x-icon name="employees" /><span>View employee record</span><x-icon name="chevron-right" /></a></section>
+        <section class="employee-profile-card employee-profile-wide"><h3><x-icon name="employees" />Employee record</h3><p class="employee-profile-note">Personal, contact and employment information is managed in the linked employee record.</p><a href="{{ route('employees.show', $profile->employee, false) }}" class="employee-profile-related-link"><x-icon name="employees" /><span>View employee record</span><x-icon name="chevron-right" /></a></section>
     @endcan
 </div>

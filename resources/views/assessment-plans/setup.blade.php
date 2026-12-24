@@ -7,7 +7,7 @@
     @else
     <x-directory-help id="assessment-setup-help" title="Set up four class exams" description="Review the rounds, choose existing records if needed, then preview before creating anything." summary="How exam setup works">
         <section><span class="class-help-icon"><x-icon name="calendar" /></span><div><h3>Create or link</h3><p>Each round needs its own term and class exam. Keep “Create new” for a new setup. If the term already exists, select it. To link an existing exam, select its term and the matching draft exam. Existing exams must have the same dates, subjects, maxima and pass marks, with no student marks or results.</p></div></section>
-        <section><span class="class-help-icon"><x-icon name="shield" /></span><div><h3>Review exam pass marks</h3><p>Enter the school's pass mark for each subject in each exam. These are marks out of that exam's maximum. Annual passing, rounding and subject choices are separate policies for later phases. Unit tests and Half Yearly use theory only; Session Ending keeps theory and project/practical separate.</p></div></section>
+        <section><span class="class-help-icon"><x-icon name="shield" /></span><div><h3>Review exam pass marks</h3><p>Enter the school's pass mark for each subject in each exam. These are marks out of that exam's maximum. Annual passing, rounding and subject choices are separate policies for later phases. Unit Test II combines notebook, oral and written marks. Unit Test I and Half Yearly use theory only. Session Ending keeps theory and project/practical separate.</p></div></section>
         <section><span class="class-help-icon"><x-icon name="check" /></span><div><h3>Confirm once</h3><p>The preview shows exactly what will be created or linked. Confirmation locks this plan and keeps all four exams in draft. Repeating the same confirmation creates no duplicates.</p></div></section>
     </x-directory-help>
     <form method="POST" action="{{ route('assessment-plans.setup-preview', $plan) }}" data-assessment-setup-form>
@@ -20,7 +20,7 @@
         </div></section>
         <section class="employee-profile-card assessment-section"><h2>2. Enter exam pass marks</h2><p class="assessment-note">Use the school's confirmed cutoffs. Enter 0 only when no minimum applies. Maxima are shown below each field; the annual overall pass mark is not copied into these exams.</p><div class="assessment-matrix" role="region" tabindex="0" aria-label="Exam pass marks"><table><thead><tr><th>Subject</th>@foreach($plan->rounds as $round)<th>{{ $round->name }}</th>@endforeach</tr></thead><tbody>
             @foreach($plan->subjects as $subject)<tr><th scope="row">{{ $subject->subject_name }}</th>@foreach($plan->rounds as $round)@php
-                $theory = match($round->code) { 'ut1' => $subject->ut1_max_marks, 'half_yearly' => $subject->half_yearly_max_marks, 'ut2' => $subject->ut2_max_marks, 'session_ending' => $subject->session_theory_max_marks };
+                $theory = match($round->code) { 'ut1' => $subject->ut1_max_marks, 'half_yearly' => $subject->half_yearly_max_marks, 'ut2' => $round->weight, 'session_ending' => $subject->session_theory_max_marks };
                 $practical = $round->code === 'session_ending' ? $subject->session_practical_max_marks : '0.00';
                 $maximum = \App\Support\ResultMath::decimal(\App\Support\ResultMath::units($theory) + \App\Support\ResultMath::units($practical));
                 $oldMark = old('passing_marks.'.$subject->class_subject_id.'.'.$round->code);

@@ -240,6 +240,10 @@ See [development/step-17.md](development/step-17.md) for files, constraints, rou
 
 ## Step 18: Marks Entry
 
+In **Marks Entry**, choose the year, class, section and assessment. Expand **Subject grading**, select a subject such as Drawing, choose **Grade only** with an active grading scheme and click **Apply method**. Repeat for other subjects as needed. The selected scale is saved for this exam across all sections. Staff with entry access and class-wide authority can configure it before scoring begins. Each assigned teacher can then choose a grade per student and use the usual draft, submission and review workflow.
+
+Direct grades appear in published results, report cards and exports. They do not contribute to numeric totals, pass/fail or rank. Overall result generation requires at least one numeric subject. Existing numeric subject settings remain available if you switch back before recording scores.
+
 Open **Examinations → Marks Entry** (`/examinations/marks`). Choose academic year, exam/class, subject and section, or search the subject directory. Enter marks in a full-width paginated roster; save partial drafts, mark absence or submit completed editable rows on the current page. Totals are calculated on the server. The first successful save moves the exam to MARKS_ENTRY; submitted rows become read-only.
 
 Reading requires `marks.view`; saving requires `marks.enter`, existing drafts additionally require `marks.update`, and submission also requires `marks.submit`. Subject teachers see only effective assignments for the exact year/class/subject/section. `marks.verify` or `marks.lock` grants elevated school-wide context access while retaining action permission checks. Bulk saves are atomic and audited; row versions prevent stale edits.
@@ -289,6 +293,10 @@ See [development/step-23.md](development/step-23.md) for files, schema, database
 
 
 ## Step 24: Class-wise Results
+
+Open **Generate Marksheet → Consolidated marksheet** to choose a class and academic year, an optional section, and at least two published examinations. Select all includes every published exam available in that scope. Generate previews one report per student. Users with `result.print` can print or download one PDF for the filtered group or one student.
+
+For exams linked to the same generated plan, the combined report normalizes each subject score against its exam maximum, weights these fractions by the selected round maxima, and scales the weighted average to the final theory maximum (or session theory maximum). Unit Test II includes all components. Final practical marks are excluded from the weighted calculation and added once. The calculation rounds theory marks to two decimal places after scaling, rounding ties up. Across all four rounds, configured subject pass marks apply. Otherwise every selected assessment must pass. Absence fails the subject, and missing results make the report incomplete. Exams without a shared plan use summed published marks and maxima. Combined grades use the last selected round’s grading scale in plan order, or the most recently published exam’s scale for unlinked exams. Older publications require the matching grading scheme version. The report does not publish a new result or change class ranks.
 
 Open **Results → Class-wise Results** (`/class-results`). Choose historical academic year, exam, class and section, then browse/search published student totals, percentages, grades, statuses and original class ranks. All filters and values come from immutable snapshots; closed years and renamed live records remain readable.
 

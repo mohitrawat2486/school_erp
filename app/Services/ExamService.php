@@ -67,12 +67,14 @@ class ExamService
                 }
             }
             [$year] = $this->context($record->only(Exam::CONTEXT), $creating);
-            $query = Exam::where($record->only(Exam::CONTEXT))->where('name', $data['name']);
+            $query = Exam::where('school_id', app(CurrentSchool::class)->id())
+                ->where('academic_year_id', $record->academic_year_id)
+                ->where('class_id', $record->class_id)->where('name', $data['name']);
             if (! $creating) {
                 $query->whereKeyNot($record->id);
             }
-            if ($query->exists()) {
-                throw ValidationException::withMessages(['name' => 'This exam name is already used for the selected term and class.']);
+            if ($query->count() >= 5) {
+                throw ValidationException::withMessages(['name' => 'This exam name can be used up to five times per academic year for this class.']);
             }
             $before = $creating ? [] : $record->only(Exam::AUDIT_FIELDS);
             $record->fill(Arr::only($data, ['name', 'start_date', 'end_date']));

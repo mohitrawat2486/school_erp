@@ -18,23 +18,35 @@ for (const type of ['employee', 'teacher']) {
         body.scrollTop = 0;
         body.setAttribute('aria-busy', 'true');
         body.replaceChildren(dialog.querySelector(selector('loading')).content.cloneNode(true));
+        let message;
         try {
             const response = await fetch(trigger.getAttribute(`data-${type}-preview-url`), {
-                headers: {Accept: 'text/html'}, credentials: 'same-origin', cache: 'no-store', signal: pending.signal,
+                headers: {Accept: 'text/html'}, mode: 'same-origin', cache: 'no-store', signal: pending.signal,
             });
-            if (!response.ok || response.redirected) throw new Error('Profile unavailable');
-            const document = new DOMParser().parseFromString(await response.text(), 'text/html');
-            const content = document.querySelector(selector('content'));
+            if (response.status === 401 || (response.redirected && new URL(response.url).pathname.endsWith('/login'))) {
+                message = 'Your session has expired. Reload this page and sign in again.';
+            } else if (response.status === 403) {
+                message = 'You do not have permission to view this record.';
+            } else if (response.status === 404) {
+                message = 'This record is unavailable. Refresh the list and try again.';
+            }
+            if (message || !response.ok) throw new Error('Profile unavailable');
+            const fragment = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const content = fragment.querySelector(selector('content'));
             if (!content) throw new Error('Profile unavailable');
             if (pending.signal.aborted || !dialog.open) return;
             const profileActions = content.querySelector(selector('actions'));
-            actions.replaceChildren(...profileActions.children);
-            profileActions.remove();
+            if (profileActions) {
+                actions.replaceChildren(...profileActions.children);
+                profileActions.remove();
+            }
             actions.hidden = actions.childElementCount === 0;
             body.replaceChildren(content);
-        } catch (error) {
+        } catch {
             if (pending.signal.aborted || !dialog.open) return;
-            body.replaceChildren(dialog.querySelector(selector('error')).content.cloneNode(true));
+            const alert = dialog.querySelector(selector('error')).content.cloneNode(true);
+            if (message) alert.querySelector('p').textContent = message;
+            body.replaceChildren(alert);
         } finally {
             if (controller === pending) body.setAttribute('aria-busy', 'false');
         }

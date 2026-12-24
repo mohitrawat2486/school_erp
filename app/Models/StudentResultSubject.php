@@ -17,7 +17,7 @@ class StudentResultSubject extends Model
 
     protected function casts(): array
     {
-        return array_fill_keys(['theory_marks', 'practical_marks', 'theory_max_marks', 'practical_max_marks', 'passing_marks', 'max_marks', 'obtained_marks', 'percentage', 'grade_point', 'grade_min_percentage', 'grade_max_percentage'], 'decimal:2') + ['is_absent' => 'boolean'];
+        return array_fill_keys(['theory_marks', 'practical_marks', 'notebook_marks', 'oral_marks', 'written_marks', 'theory_max_marks', 'practical_max_marks', 'notebook_max_marks', 'oral_max_marks', 'written_max_marks', 'passing_marks', 'max_marks', 'obtained_marks', 'percentage', 'grade_point', 'grade_min_percentage', 'grade_max_percentage'], 'decimal:2') + ['is_absent' => 'boolean'];
     }
 
     protected static function booted(): void

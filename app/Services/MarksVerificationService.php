@@ -170,21 +170,28 @@ class MarksVerificationService
         if (! app(MarksEntryService::class)->writable($subject) || ! $enrollment->section->isEligible() || $enrollment->status->value !== 'ACTIVE' || $enrollment->student->status->value !== 'ACTIVE') {
             throw ValidationException::withMessages(['context' => 'Resolve inactive exam, subject or student enrollment context before review.']);
         }
+        $marks = $mark->only(MarksConfiguration::markFields());
+        if ($mark->direct_grade !== null && (! $subject->isGradeOnly() || $mark->is_absent || $mark->is_not_evaluated)) {
+            throw ValidationException::withMessages(['marks' => 'This record cannot have a direct grade.']);
+        }
         if ($mark->is_not_evaluated) {
-            if ($mark->is_absent || $mark->theory_marks !== null || $mark->practical_marks !== null || $mark->total_marks !== null || ! $mark->submitted_by || ! $mark->submitted_at) {
+            if ($mark->is_absent || array_filter($marks, fn ($value) => $value !== null) || $mark->total_marks !== null || ! $mark->submitted_by || ! $mark->submitted_at) {
                 throw ValidationException::withMessages(['marks' => 'Not evaluated rows must have no marks and complete submission metadata.']);
             }
 
             return;
         }
         app(ExamSubjectService::class)->assertReady($mark->exam);
-        $rules = [];
-        foreach (['theory', 'practical'] as $part) {
-            $max = $subject->{$part.'_max_marks'};
-            $rules[$part.'_marks'] = ($mark->is_absent || $max === null) ? ['prohibited'] : ['required', 'numeric', 'decimal:0,2', 'between:0,'.$max];
+        if ($subject->isGradeOnly() && ! $mark->is_absent) {
+            $subject->gradeRule($mark->direct_grade ?? '');
         }
-        Validator::make($mark->only(['theory_marks', 'practical_marks']), $rules)->validate();
-        $total = $mark->is_absent ? null : MarksConfiguration::total(['theory_max_marks' => $mark->theory_marks, 'practical_max_marks' => $mark->practical_marks]);
+        $rules = [];
+        foreach (MarksConfiguration::LABELS as $part => $label) {
+            $max = $subject->{$part.'_max_marks'};
+            $rules[$part.'_marks'] = ($subject->isGradeOnly() || $mark->is_absent || $max === null) ? ['prohibited'] : ['required', 'numeric', 'decimal:0,2', 'between:0,'.$max];
+        }
+        Validator::make($marks, $rules)->validate();
+        $total = $mark->is_absent ? null : MarksConfiguration::total($marks, '_marks');
         if ($total !== $mark->total_marks || ! $mark->submitted_by || ! $mark->submitted_at || ($mark->status->value === 'VERIFIED' && (! $mark->verified_by || ! $mark->verified_at))) {
             throw ValidationException::withMessages(['marks' => 'These marks have invalid totals or workflow metadata.']);
         }

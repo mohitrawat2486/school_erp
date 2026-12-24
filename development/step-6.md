@@ -76,7 +76,7 @@ Scoped implicit model binding returns 404 for foreign-school employee IDs, inclu
 The service independently checks ownership/permissions before file storage and again after locking the school.
 It re-reads the acting account's permissions so revoked access is not accepted from a stale model instance.
 
-Required fields are employee_number, first_name, employee_type, joining_date and aadhaar_number. Other fields are optional,
+Required fields are employee_number, first_name, employee_type, joining_date, phone and aadhaar_number. Other fields are optional,
 including last_name to support people with a single name. Employee email is not a login identifier and is not
 required to be unique. Dates use YYYY-MM-DD; birth dates cannot be future or on/after the joining date.
 Future joining dates are allowed. No minimum age or phone-country format is imposed by this phase.

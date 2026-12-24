@@ -119,6 +119,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/workspace', [MarksEntryController::class, 'workspace'])->name('marks.workspace');
             Route::get('/workspace/verify-all', [MarksEntryController::class, 'verifyExamWorkspaceLanding'])->name('marks.workspace.verify-all.landing');
             Route::post('/workspace/verify-all', [MarksEntryController::class, 'verifyExamWorkspace'])->name('marks.workspace.verify-all');
+            Route::post('/workspace/grading', [MarksEntryController::class, 'setGrading'])->name('marks.workspace.grading');
             Route::post('/workspace/grid', [MarksEntryController::class, 'saveExamGrid'])->name('marks.workspace.grid-store');
             Route::post('/workspace/{exam_subject}', [MarksEntryController::class, 'saveWorkspace'])->whereNumber('exam_subject')->name('marks.workspace.store');
             Route::post('/workspace/{exam_subject}/verify', [MarksEntryController::class, 'verifyWorkspace'])->whereNumber('exam_subject')->name('marks.workspace.verify');
@@ -193,7 +194,15 @@ Route::middleware('auth')->group(function () {
             Route::post('employees/{employee}/deactivate', [EmployeeController::class, 'deactivate'])->name('employees.deactivate');
             Route::get('employees/{employee}/photo', [EmployeeController::class, 'photo'])->name('employees.photo');
             Route::get('employees/{employee}/preview', [EmployeeController::class, 'preview'])->name('employees.preview');
-            Route::resource('employees', EmployeeController::class)->except('destroy');
+            Route::resource('employees', EmployeeController::class)->except('destroy')
+                ->missing(static function ($request, $exception) {
+                    if (! $request->routeIs('employees.show') || $request->expectsJson() || ! $request->user()->can('employee.view')) {
+                        throw $exception;
+                    }
+
+                    return response()->view('employees.unavailable', [], 404)
+                        ->header('Cache-Control', 'private, no-store');
+                });
         });
         Route::middleware('can:teacher.view')->group(function () {
             Route::get('teachers/{teacher_profile}/photo', [TeacherProfileController::class, 'photo'])->name('teachers.photo');
